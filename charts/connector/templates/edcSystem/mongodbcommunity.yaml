@@ -42,5 +42,5 @@ metadata:
     {{- include "edc-connector-edc-system.labels" . | nindent 4 }}
 stringData:
   username: {{ .Values.edcSystem.mongodb.username }}
-  password: {{ .Values.edcSystem.mongodb.password }}
+  password: {{ required "edcSystem.mongodb.password is required" .Values.edcSystem.mongodb.password }}
 {{- end }}

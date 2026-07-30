@@ -507,7 +507,8 @@ edcSystem:
 
   mongodb:
     username: edc-system
-    password: edc-system
+    # Required. No default — set explicitly to avoid a shared, publicly known password.
+    password: ""
     database: edc-system
     version: 6.0.5
     members: 3
