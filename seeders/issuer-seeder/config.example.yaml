@@ -1,0 +1,13 @@
+issuer:
+  # API key for authentication against the issuer service
+  key: "your-api-key-here"
+  # Hostname of the issuer service (without scheme)
+  domain: "dataspace-core.example.com/issuer"
+  # Decentralized Identifier for the issuer
+  did: "did:web:dataspace-core.example.com:issuer"
+
+# Optional: mTLS client certificate
+mtls:
+  cert: null   # /path/to/client.crt
+  key: null    # /path/to/client.key
+  key_password: null

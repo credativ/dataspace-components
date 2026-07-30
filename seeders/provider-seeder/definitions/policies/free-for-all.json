@@ -1,0 +1,15 @@
+{
+    "@context": [
+        "https://w3id.org/edc/connector/management/v0.0.1"
+    ],
+    "@type": "PolicyDefinition",
+    "@id": "free-for-all",
+    "policy": {
+        "@type": "Set",
+        "permission": [
+            {
+                "action": "use"
+            }
+        ]
+    }
+}

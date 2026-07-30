@@ -1,0 +1,47 @@
+suite: "edc-connector otlpEndpoint derivation (edc-connector.otlpEndpoint helper)"
+
+templates:
+  - templates/deployment.yaml
+  - templates/secret.yaml
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "uses static endpoint when jaeger.enabled=false"
+    template: templates/deployment.yaml
+    set:
+      jaeger.enabled: false
+      opentelemetry.enabled: true
+      opentelemetry.jaegerEndpoint: "http://custom-jaeger:4317"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: "http://custom-jaeger:4317"
+
+  - it: "derives endpoint from release name when jaeger.enabled=true"
+    template: templates/deployment.yaml
+    set:
+      jaeger.enabled: true
+      opentelemetry.enabled: true
+    release:
+      name: myrelease
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: "http://myrelease-jaeger:4317"
+
+  - it: "no OTEL_EXPORTER_OTLP_ENDPOINT when opentelemetry.enabled=false"
+    template: templates/deployment.yaml
+    set:
+      opentelemetry.enabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_EXPORTER_OTLP_ENDPOINT
+          any: true

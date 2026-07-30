@@ -1,0 +1,11 @@
+provider:
+  # API key for authentication against the EDC management API
+  key: "changeit"
+  # Full URL of the EDC management API
+  management_url: "https://edc-provider.example.com/management"
+
+# Optional: mTLS client certificate
+mtls:
+  cert: null   # /path/to/client.crt
+  key: null    # /path/to/client.key
+  key_password: null

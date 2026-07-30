@@ -1,0 +1,68 @@
+1. Get the application URL by running these commands:
+{{- if .Values.httpRoute.enabled }}
+{{- if .Values.httpRoute.hostnames }}
+    export APP_HOSTNAME={{ .Values.httpRoute.hostnames | first }}
+{{- else }}
+    export APP_HOSTNAME=$(kubectl get --namespace {{(first .Values.httpRoute.parentRefs).namespace | default .Release.Namespace }} gateway/{{ (first .Values.httpRoute.parentRefs).name }} -o jsonpath="{.spec.listeners[0].hostname}")
+  {{- end }}
+{{- if and .Values.httpRoute.rules (first .Values.httpRoute.rules).matches (first (first .Values.httpRoute.rules).matches).path.value }}
+    echo "Visit http://$APP_HOSTNAME{{ (first (first .Values.httpRoute.rules).matches).path.value }} to use your application"
+
+    NOTE: Your HTTPRoute depends on the listener configuration of your gateway and your HTTPRoute rules.
+    The rules can be set for path, method, header and query parameters.
+    You can check the gateway configuration with 'kubectl get --namespace {{(first .Values.httpRoute.parentRefs).namespace | default .Release.Namespace }} gateway/{{ (first .Values.httpRoute.parentRefs).name }} -o yaml'
+{{- end }}
+{{- else if .Values.ingress.enabled }}
+{{- if .Values.ingress.hostname }}
+  http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.hostname }}
+{{- end }}
+{{- else if contains "NodePort" .Values.service.type }}
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "edc-connector.fullname" . }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+{{- else if contains "LoadBalancer" .Values.service.type }}
+     NOTE: It may take a few minutes for the LoadBalancer IP to be available.
+           You can watch its status by running 'kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "edc-connector.fullname" . }}'
+  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "edc-connector.fullname" . }} --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
+  echo http://$SERVICE_IP:{{ .Values.service.port }}
+{{- else if contains "ClusterIP" .Values.service.type }}
+  export POD_NAME=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "edc-connector.name" . }},app.kubernetes.io/instance={{ .Release.Name }}" -o jsonpath="{.items[0].metadata.name}")
+  export CONTAINER_PORT=$(kubectl get pod --namespace {{ .Release.Namespace }} $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+  echo "Visit http://127.0.0.1:$CONTAINER_PORT to use your application"
+  kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME $CONTAINER_PORT:$CONTAINER_PORT
+{{- end }}
+
+{{- if .Values.ingress.enabled }}
+
+2. EDC API Endpoints:
+   Management API: http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.hostname }}{{ .Values.services.management.path }}
+   Protocol API:   http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.hostname }}{{ .Values.services.protocol.path }}
+   Public API:     http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.hostname }}{{ .Values.services.public.path }}
+{{- end }}
+
+{{- if .Values.participantSeeder.enabled }}
+
+3. Participant Seeder is enabled. Check deployment and job status:
+   kubectl get deploy,job -n {{ .Release.Namespace }} -l "app.kubernetes.io/instance={{ .Release.Name }}"
+{{- end }}
+
+# Vault is initialized automatically via the postStart lifecycle hook.
+# Check initialization logs:
+kubectl logs -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0
+
+# If Vault needs manual re-initialization (e.g. after data loss), run:
+#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault operator init -key-shares=1 -key-threshold=1
+#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault operator unseal <UNSEAL_KEY>
+
+# Vault status:
+kubectl exec -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault status
+
+# Retrieve Vault credentials (available after first start):
+kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.vaultInitSecretName" . }} \
+  -o jsonpath='{.data.unseal-key}' | base64 -d && echo
+kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.vaultInitSecretName" . }} \
+  -o jsonpath='{.data.root-token}' | base64 -d && echo
+
+# Application token (used by the EDC connector to access Vault):
+kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.vaultInitSecretName" . }} \
+  -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d && echo

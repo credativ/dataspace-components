@@ -1,0 +1,45 @@
+{{- $hasParticipants := .Values.issuerSeeder.definitions.participants }}
+{{- $hasAttestations := .Values.issuerSeeder.definitions.attestations }}
+{{- $hasCredentials := .Values.issuerSeeder.definitions.credentials }}
+{{- $hasAny := or $hasParticipants $hasAttestations $hasCredentials }}
+{{- if and (or .Values.issuerSeeder.enabled .Values.issuerSeeder.autoSeed.enabled) $hasAny }}
+{{- if $hasParticipants }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-definitions-participants
+  labels:
+    {{- include "dataspace-core-issuer-seeder.labels" . | nindent 4 }}
+data:
+  {{- range $i, $p := .Values.issuerSeeder.definitions.participants }}
+  participant-{{ $i }}.json: {{ $p | toJson | quote }}
+  {{- end }}
+{{- end }}
+{{- if $hasAttestations }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-definitions-attestations
+  labels:
+    {{- include "dataspace-core-issuer-seeder.labels" . | nindent 4 }}
+data:
+  {{- range $i, $a := .Values.issuerSeeder.definitions.attestations }}
+  attestation-{{ $i }}.json: {{ $a | toJson | quote }}
+  {{- end }}
+{{- end }}
+{{- if $hasCredentials }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-definitions-credentials
+  labels:
+    {{- include "dataspace-core-issuer-seeder.labels" . | nindent 4 }}
+data:
+  {{- range $i, $c := .Values.issuerSeeder.definitions.credentials }}
+  credential-{{ $i }}.json: {{ $c | toJson | quote }}
+  {{- end }}
+{{- end }}
+{{- end }}

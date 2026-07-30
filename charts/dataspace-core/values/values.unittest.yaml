@@ -1,0 +1,5 @@
+issuerservice:
+  superuserKey: "dXNlcg==.cGFzcw=="
+ingress:
+  hostname: test.example.com
+  subpath: ""

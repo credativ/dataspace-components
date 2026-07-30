@@ -1,0 +1,18 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "edc-connector-identity-hub.fullname" . }}
+  labels:
+    {{- include "edc-connector-identity-hub.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.database.instances }}
+  primaryUpdateStrategy: unsupervised
+  storage:
+    size: {{ .Values.database.storage.size }}
+  bootstrap:
+    initdb:
+      database: edc
+      owner: edc
+      # secret:
+      #   name: {{ include "edc-connector-identity-hub.fullname" . }}-database-credentials

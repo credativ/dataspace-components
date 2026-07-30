@@ -1,0 +1,161 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "edc-connector-identity-hub.fullname" . }}
+  labels:
+    {{- include "edc-connector-identity-hub.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "edc-connector-identity-hub.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Automatically redeploy the pod on config changes
+        checksum/secret: {{ include (print $.Template.BasePath "/identityHub/secret.yaml") . | sha256sum }}
+      {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "edc-connector-identity-hub.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "edc-connector-identity-hub.serviceAccountName" . }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: "{{ .Values.identityHub.image.repository }}:{{ .Values.identityHub.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.identityHub.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ include "edc-connector-identity-hub.fullname" . }}-config
+          env:
+            - name: EDC_SQL_SCHEMA_AUTOCREATE
+              value: "true"
+            - name: EDC_DATASOURCE_DEFAULT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "edc-connector-identity-hub.fullname" . }}-app
+                  key: jdbc-uri
+            - name: EDC_DATASOURCE_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "edc-connector-identity-hub.fullname" . }}-app
+                  key: user
+            - name: EDC_DATASOURCE_DEFAULT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "edc-connector-identity-hub.fullname" . }}-app
+                  key: password
+            - name: EDC_VAULT_HASHICORP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "edc-connector.vaultInitSecretName" . }}
+                  key: EDC_VAULT_HASHICORP_TOKEN
+          {{- if .Values.opentelemetry.enabled }}
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Values.opentelemetry.identityHub.serviceName | quote }}
+            - name: OTEL_TRACES_EXPORTER
+              value: "otlp"
+            - name: OTEL_LOGS_EXPORTER
+              value: "none"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "grpc"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ include "edc-connector.otlpEndpoint" . | quote }}
+            - name: OTEL_METRICS_EXPORTER
+              value: "prometheus"
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: {{ .Values.opentelemetry.metricsPort | quote }}
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: "0.0.0.0"
+          {{- end }}
+            {{- include "edc-connector.proxyEnv" . | nindent 12 }}
+            {{- with .Values.identityHub.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.identityHub.services }}
+          ports:
+            - name: web
+              containerPort: {{ .web.port }}
+              protocol: TCP
+            - name: identity
+              containerPort: {{ .identity.port }}
+              protocol: TCP
+            - name: credentials
+              containerPort: {{ .credentials.port }}
+              protocol: TCP
+            - name: did
+              containerPort: {{ .did.port }}
+              protocol: TCP
+            - name: sts
+              containerPort: {{ .sts.port }}
+              protocol: TCP
+          {{- if $.Values.opentelemetry.enabled }}
+            - name: metrics
+              containerPort: {{ $.Values.opentelemetry.metricsPort }}
+              protocol: TCP
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: {{ $.Values.identityHub.ingress.subpath }}{{ .web.path }}/check/liveness
+              port: web
+          readinessProbe:
+            httpGet:
+              path: {{ $.Values.identityHub.ingress.subpath }}{{ .web.path }}/check/liveness
+              port: web
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- $clientCertData := .Values.identityHub.clientCertificate.data | default .Values.global.clientCertificate.data }}
+          volumeMounts:
+            - name: cacerts
+              mountPath: /app/cacerts
+            {{- if $clientCertData }}
+            - name: client-cert
+              mountPath: /app/client-certs
+              readOnly: true
+            {{- end }}
+          {{- with .Values.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: cacerts
+          secret:
+            secretName: {{ if and (not .Values.identityHub.customCaCertificates) .Values.global.customCaCertificates }}{{ include "edc-connector.fullname" . }}-shared-cacerts{{ else }}{{ include "edc-connector-identity-hub.fullname" . }}-cacerts{{ end }}
+        {{- if $clientCertData }}
+        - name: client-cert
+          secret:
+            secretName: {{ if .Values.identityHub.clientCertificate.data }}{{ include "edc-connector-identity-hub.fullname" . }}-client-cert{{ else }}{{ include "edc-connector.fullname" . }}-shared-client-cert{{ end }}
+        {{- end }}
+      {{- with .Values.volumes }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

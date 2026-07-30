@@ -1,0 +1,57 @@
+suite: "edc-connector edcSystem and participantSeeder toggle"
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "edcSystem Deployment absent when disabled (default)"
+    template: templates/edcSystem/deployment.yaml
+    set:
+      edcSystem.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "edcSystem Deployment present when enabled"
+    template: templates/edcSystem/deployment.yaml
+    set:
+      edcSystem.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Deployment
+
+  - it: "edcSystem Service absent when disabled"
+    template: templates/edcSystem/service.yaml
+    set:
+      edcSystem.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "edcSystem Service present when enabled"
+    template: templates/edcSystem/service.yaml
+    set:
+      edcSystem.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: "participantSeeder Deployment absent when disabled (default)"
+    template: templates/participantSeeder/deployment.yaml
+    set:
+      participantSeeder.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "participantSeeder Deployment present when enabled"
+    template: templates/participantSeeder/deployment.yaml
+    set:
+      participantSeeder.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Deployment

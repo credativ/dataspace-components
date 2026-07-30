@@ -1,0 +1,84 @@
+{{- if .Values.edcSystem.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "edc-connector-edc-system.fullname" . }}
+  labels:
+    {{- include "edc-connector-edc-system.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.edcSystem.autoscaling.enabled }}
+  replicas: {{ .Values.edcSystem.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "edc-connector-edc-system.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Automatically redeploy the pod on config changes
+        checksum/secret: {{ include (print $.Template.BasePath "/edcSystem/secret.yaml") . | sha256sum }}
+      {{- with .Values.edcSystem.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "edc-connector-edc-system.labels" . | nindent 8 }}
+        {{- with .Values.edcSystem.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "edc-connector-edc-system.serviceAccountName" . }}
+      {{- with .Values.edcSystem.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: edc-system
+          {{- with .Values.edcSystem.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: "{{ .Values.edcSystem.image.repository }}:{{ .Values.edcSystem.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.edcSystem.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ include "edc-connector-edc-system.fullname" . }}-config
+            - secretRef:
+                name: {{ include "edc-connector-edc-system.fullname" . }}-initial-user
+          env:
+            {{- range $key, $value := .Values.edcSystem.additionalVars }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.edcSystem.service.port }}
+              protocol: TCP
+          {{- with .Values.edcSystem.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.edcSystem.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.edcSystem.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.edcSystem.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.edcSystem.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.edcSystem.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

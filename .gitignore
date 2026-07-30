@@ -1,0 +1,19 @@
+*.tgz
+
+# Node
+node_modules/
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Java / Gradle
+build/
+.gradle/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store

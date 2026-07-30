@@ -1,0 +1,33 @@
+imagePullSecrets:
+  - name: iese
+
+image:
+  tag: "0.14.1-development-d7a68822"
+
+issuerSeeder:
+  image:
+    tag: "0.14.1-development-d7a68822"
+  enabled: true
+  ingress:
+    enabled: true
+    className: "nginx"
+    subpath: /issuer-seeder
+    tls: true
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt"
+
+issuerservice:
+  arguments: "--log-level=debug"
+  superuserKey: "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo="
+
+ingress:
+  enabled: true
+  className: "nginx"
+  hostname: dataspace-core.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt"
+
+opentelemetry:
+  otlpEndpoint: "http://dataspace-core-jaeger-collector:4317"
+  serviceMonitor:
+    enabled: false

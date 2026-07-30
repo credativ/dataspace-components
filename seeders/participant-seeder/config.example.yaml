@@ -1,0 +1,20 @@
+participant:
+  # API key for authentication against the identity hub
+  key: "your-api-key-here"
+  # Hostname of the identity hub (without scheme)
+  domain: "edc-consumer.example.com"
+  # Hostname of the EDC connector (without scheme), used for DSP ProtocolEndpoint
+  # Defaults to participant.domain if not set
+  edc_domain: "edc-consumer.example.com"
+  # Decentralized Identifier for this participant
+  did: "did:web:edc-consumer.example.com"
+
+issuer:
+  # Decentralized Identifier of the trusted issuer
+  did: "did:web:dataspace-core.example.com:issuer"
+
+# Optional: mTLS client certificate
+mtls:
+  cert: null   # /path/to/client.crt
+  key: null    # /path/to/client.key
+  key_password: null

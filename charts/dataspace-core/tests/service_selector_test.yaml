@@ -1,0 +1,30 @@
+suite: "dataspace-core selector consistency between Deployment and Service"
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "Deployment selector label app.kubernetes.io/name is 'dataspace-core'"
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: dataspace-core
+
+  - it: "Service selector label app.kubernetes.io/name is 'dataspace-core'"
+    template: templates/service.yaml
+    asserts:
+      - equal:
+          path: spec.selector["app.kubernetes.io/name"]
+          value: dataspace-core
+
+  - it: "Service exposes web port 10010"
+    template: templates/service.yaml
+    asserts:
+      - contains:
+          path: spec.ports
+          content:
+            name: web
+            port: 10010
+            targetPort: web
+            protocol: TCP

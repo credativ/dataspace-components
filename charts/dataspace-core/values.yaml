@@ -1,0 +1,547 @@
+# Default values for edc-connector.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Global values shared across charts in a bundle deployment
+global:
+  defaultIngressClassName: ""
+  defaultIngressAnnotations: {}
+  defaultImagePullSecrets: []
+  # Proxy settings applied to all components.
+  # Generates http_proxy, https_proxy, no_proxy and JAVA_TOOL_OPTIONS automatically.
+  # Use wildcard notation (e.g. 10.*) instead of CIDR — Java does not support CIDR in nonProxyHosts.
+  # Example:
+  #   proxySettings:
+  #     host: "proxy.example.com"
+  #     port: "3128"
+  #     noProxy: "localhost,127.0.0.1,*.cluster.local,*.svc"
+  proxySettings: {}
+
+# This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+replicaCount: 1
+
+# This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
+image:
+  repository: ghcr.io/credativ/dataspace-components/issuerservice
+  # This sets the pull policy for images.
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  # tag: "132bf034"
+  tag: "55a52683"
+
+# This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
+imagePullSecrets: []
+# This is to override the chart name.
+nameOverride: ""
+fullnameOverride: ""
+
+# This section builds out the service account more information can be found here: https://kubernetes.io/docs/concepts/security/service-accounts/
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Automatically mount a ServiceAccount's API credentials?
+  automount: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+# This is for setting Kubernetes Annotations to a Pod.
+# For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/
+podAnnotations: {}
+# This is for setting Kubernetes Labels to a Pod.
+# For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+podLabels: {}
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+securityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+# This section is for setting up a service more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/
+service:
+  # This sets the service type more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types
+  type: ClusterIP
+  # This sets the ports more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#field-spec-ports
+  port: 80
+
+issuerservice:
+  # Required. Format: base64(username).base64(password)
+  # Generate with: printf '%s.%s' "$(echo -n 'username' | base64)" "$(echo -n 'password' | base64)"
+  superuserKey: ""
+  didWebUseHttps: true
+
+  customCaCertificates: {}
+  # file.pem: |
+  #   "CONTENT"
+  # Client certificate for mutual TLS (mTLS) outbound connections.
+  # Provide the PKCS12/PFX file as base64-encoded content:
+  #   data: $(base64 -i client.p12)
+  # Leave data empty to disable client certificate support.
+  clientCertificate:
+    data: ""
+    filename: "client.p12"
+    password: ""
+    keystoreType: "PKCS12"
+  additionalJvmArgs: ""
+  # extra arguments for the edc connector, e.g. --log-level=debug
+  arguments: ""
+  # Extra environment variables to inject into the issuerservice container.
+  # Useful for proxy settings, feature flags, etc.
+  # Uses standard Kubernetes env var format.
+  # Example:
+  #   extraEnv:
+  #     - name: HTTP_PROXY
+  #       value: "http://proxy.example.com:3128"
+  #     - name: HTTPS_PROXY
+  #       value: "http://proxy.example.com:3128"
+  #     - name: NO_PROXY
+  #       value: "localhost,127.0.0.1,.cluster.local,.svc"
+  extraEnv: []
+  # Required. Issuer private key in PEM format
+  # How to generate: openssl genpkey -algorithm ed25519 -out issuer_private.pem
+  privateKeyPEM: ""
+  # Issuer public key in PEM format
+  # How to generate: openssl pkey -in issuer_private.pem -pubout -out issuer_public.pem
+  publicKeyPEM: ""
+  # How to generate: openssl pkey -in issuer_private.pem -pubout -outform DER | tail -c 32 | base64 | tr -d '=' | tr '/+' '_-'
+  publicKeyHash: ""
+  # Subpath used to construct the did:web DID. Format: "/path" → converted to ":path" in DID.
+  didSubpath: "/issuer"
+
+# EDC services
+services:
+  # web service
+  web:
+    # web service port
+    port: 10010
+    path: /api
+    ingress:
+      enabled: true
+  sts:
+    # sts service port
+    port: 10011
+    path: /api/sts
+    ingress:
+      enabled: true
+  issuance:
+    # issuance service port
+    port: 10012
+    path: /api/issuance
+    ingress:
+      enabled: true
+  issueradmin:
+    # issueradmin service port
+    port: 10013
+    path: /api/admin
+    ingress:
+      enabled: true
+  version:
+    # version service port
+    port: 10014
+    path: /.well-known/api
+    ingress:
+      enabled: true
+  identity:
+    # identity service port
+    port: 10015
+    path: /api/identity
+    ingress:
+      enabled: true
+  did:
+    # did service port
+    port: 10016
+    path: /
+    ingress:
+      enabled: true
+  statuslist:
+    # statuslist service port
+    port: 6666
+    path: /statuslist
+    ingress:
+      enabled: true
+
+# This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/
+ingress:
+  enabled: true
+  className: ""
+  hostname: connector.example.com
+  subpath: ""
+  tls: true
+  tlsCertificate: ""
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # kubernetes.io/tls-acme: "true"
+
+# -- Expose the service via gateway-api HTTPRoute
+# Requires Gateway API resources and suitable controller installed within the cluster
+# (see: https://gateway-api.sigs.k8s.io/guides/)
+httpRoute:
+  # HTTPRoute enabled.
+  enabled: false
+  # HTTPRoute annotations.
+  annotations: {}
+  # Which Gateways this Route is attached to.
+  parentRefs:
+  - name: gateway
+    sectionName: http
+    # namespace: default
+  # Hostnames matching HTTP header.
+  hostnames:
+  - connector.example.com
+  # List of rules and filters applied.
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /headers
+  #   filters:
+  #   - type: RequestHeaderModifier
+  #     requestHeaderModifier:
+  #       set:
+  #       - name: My-Overwrite-Header
+  #         value: this-is-the-only-value
+  #       remove:
+  #       - User-Agent
+  # - matches:
+  #   - path:
+  #       type: PathPrefix
+  #       value: /echo
+  #     headers:
+  #     - name: version
+  #       value: v2
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    # No CPU limit to avoid JVM throttling
+    memory: 1Gi
+
+# This section is for setting up autoscaling more information can be found here: https://kubernetes.io/docs/concepts/workloads/autoscaling/
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
+# CNPG Cluster related settings
+database:
+  # Number of instances per cluster
+  instances: 1
+  # Storage configuration
+  storage:
+    # Volume size per instance
+    size: 10Gi
+  # Initial membership records to seed after DB creation
+  # Example:
+  # initialMemberships:
+  #   - membershipType: 1
+  #     holderDid: "did:web:example.com%3A7083:consumer"
+  initialMemberships: []
+
+issuerSeeder:
+  # Set to true to deploy the issuer-seeder dashboard alongside the issuerservice
+  enabled: false
+
+  image:
+    repository: ghcr.io/credativ/dataspace-components/issuer-seeder
+    pullPolicy: IfNotPresent
+    # Overrides the image tag whose default is the chart appVersion.
+    tag: ""
+
+  # Set to true to run the seeder script once after install/upgrade via a Helm hook Job
+  autoSeed:
+    enabled: false
+    hookDeletePolicy: before-hook-creation,hook-succeeded
+    resources: {}
+
+  # Definitions to seed into the issuer service. Each entry is rendered as a
+  # JSON file and mounted into the seeder container at /app/definitions/<type>/.
+  definitions:
+    participants: []
+    # - did: "did:web:edc-test.example.com"
+    #   holderId: "did:web:edc-test.example.com"
+    #   name: "edc-test.example.com"
+    # - did: "did:web:edc-test-consumer.example.com"
+    #   holderId: "did:web:edc-test-consumer.example.com"
+    #   name: "edc-test-consumer.example.com"
+    # - did: "did:web:example.com:participant-a"
+    #   holderId: "did:web:example.com:participant-a"
+    #   name: "did:web:example.com:participant-a"
+    # - did: "did:web:example.com:participant-b"
+    #   holderId: "did:web:example.com:participant-b"
+    #   name: "did:web:example.com:participant-b"
+    attestations: []
+    # - id: "demo-attestation-def-1"
+    #   attestationType: "demo"
+    #   configuration: {}
+    # - id: "db-attestation-def-1"
+    #   attestationType: "database"
+    #   configuration:
+    #     tableName: "membership_attestations"
+    #     dataSourceName: "membership"
+    #     idColumn: "holder_id"
+    credentials: []
+    # - id: "demo-credential-def-1"
+    #   credentialType: "DemoCredential"
+    #   attestations: ["demo-attestation-def-1"]
+    #   jsonSchema: "{}"
+    #   jsonSchemaUrl: "https://example.com/schema/demo-credential.json"
+    #   mappings:
+    #     - input: "participant.name"
+    #       output: "credentialSubject.participant_name"
+    #       required: true
+    #   rules: []
+    #   format: "VC1_0_JWT"
+    #   validity: 31536000
+    # - id: "demo-credential-def-2"
+    #   credentialType: "FoobarCredential"
+    #   attestations: ["db-attestation-def-1"]
+    #   jsonSchema: "{}"
+    #   jsonSchemaUrl: "https://example.com/schema/demo-credential.json"
+    #   mappings:
+    #     - input: "membership_type"
+    #       output: "credentialSubject.membershipType"
+    #       required: "true"
+    #     - input: "membership_start_date"
+    #       output: "credentialSubject.membershipStartDate"
+    #       required: true
+    #   rules: []
+    #   format: "VC1_0_JWT"
+    #   validity: 31536000
+    # - id: "membership-credential-def"
+    #   credentialType: "MembershipCredential"
+    #   attestations: ["db-attestation-def-1"]
+    #   jsonSchema: "{}"
+    #   jsonSchemaUrl: "https://example.com/schema/demo-credential.json"
+    #   mappings:
+    #     - input: "membership_type"
+    #       output: "credentialSubject.membershipType"
+    #       required: "true"
+    #     - input: "membership_start_date"
+    #       output: "credentialSubject.membershipStartDate"
+    #       required: true
+    #     - input: "holder_id"
+    #       output: "credentialSubject.holderIdentifier"
+    #       required: true
+    #   rules: []
+    #   format: "VC1_0_JWT"
+    #   validity: 31536000
+
+  replicaCount: 1
+
+  service:
+    type: ClusterIP
+    port: 8001
+
+  ingress:
+    enabled: false
+    className: ""
+    hostname: ""
+    subpath: "/issuer-seeder"
+    tls: true
+    tlsCertificate: ""
+    annotations: {}
+
+  serviceAccount:
+    create: true
+    automount: false
+    annotations: {}
+    name: ""
+
+  # Dashboard authentication. Set password to enable login protection.
+  dashboard:
+    user: "admin"
+    # Leave empty to disable authentication (e.g. for local development).
+    password: ""
+    # Secret key for signing session cookies. A random key is generated on each
+    # pod start if unset, which invalidates sessions on restarts.
+    sessionSecret: ""
+
+  podAnnotations: {}
+  podLabels: {}
+  podSecurityContext: {}
+  securityContext: {}
+  resources: {}
+  volumes: []
+  volumeMounts: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+vault:
+  injector:
+    enabled: false
+  server:
+    postStart:
+    - /bin/sh
+    - -c
+    - |
+      #!/bin/sh
+
+      # Redirect log output to main container logs
+      exec 1> /proc/1/fd/1
+      exec 2> /proc/1/fd/2
+
+      # Derive Secret name from StatefulSet pod hostname (<release>-vault-0).
+      # Override by setting vault.server.extraEnvironmentVars.VAULT_INIT_SECRET_NAME.
+      VAULT_INIT_SECRET_NAME="${VAULT_INIT_SECRET_NAME:-${HOSTNAME%-vault-0}-vault-credentials}"
+
+      export VAULT_ADDR=http://127.0.0.1:8200
+
+      echo "Waiting for Vault to be ready..."
+      until vault status 2>&1 | grep -q "^Initialized"; do
+        sleep 2
+      done
+
+      INITIALIZED=$(vault status 2>/dev/null | awk '/^Initialized/{print $2}' || true)
+      SEALED=$(vault status 2>/dev/null | awk '/^Sealed/{print $2}' || true)
+      echo "Vault state: initialized=${INITIALIZED} sealed=${SEALED}"
+
+      if [ "$INITIALIZED" = "true" ] && [ "$SEALED" = "false" ]; then
+        echo "Vault already initialized and unsealed — nothing to do"
+        exit 0
+      fi
+
+      KUBE_TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+      NAMESPACE=$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace)
+
+      if [ "$INITIALIZED" = "true" ] && [ "$SEALED" = "true" ]; then
+        if [ "${VAULT_AUTO_UNSEAL}" != "true" ]; then
+          echo "Vault is sealed. Set VAULT_AUTO_UNSEAL=true to enable automatic unsealing."
+          exit 0
+        fi
+        echo "Vault sealed — reading unseal key from Secret ${VAULT_INIT_SECRET_NAME}..."
+        SECRET_RESPONSE=$(wget -q --no-check-certificate \
+          --header="Authorization: Bearer ${KUBE_TOKEN}" \
+          -O - \
+          "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets/${VAULT_INIT_SECRET_NAME}")
+        UNSEAL_KEY_B64=$(printf '%s' "${SECRET_RESPONSE}" | grep -o '"unseal-key" *: *"[^"]*"' | grep -o '"[^"]*"$' | tr -d '"')
+        if [ -z "${UNSEAL_KEY_B64}" ]; then
+          echo "ERROR: Could not retrieve unseal key from Secret ${VAULT_INIT_SECRET_NAME}"
+          echo "API response: ${SECRET_RESPONSE}"
+          exit 1
+        fi
+        vault operator unseal "$(printf '%s' "${UNSEAL_KEY_B64}" | base64 -d)"
+        echo "Vault unsealed"
+        exit 0
+      fi
+
+      # Not initialized — perform full initialization
+      echo "Initializing Vault..."
+      TMP=$(mktemp -d)
+      vault operator init -key-shares=1 -key-threshold=1 > "${TMP}/vault-init.txt"
+      awk '/Unseal Key/{print $4}' "${TMP}/vault-init.txt" > "${TMP}/vault-unseal-key.txt"
+      awk '/Initial Root Token/{print $4}' "${TMP}/vault-init.txt" > "${TMP}/vault-root-token.txt"
+      vault operator unseal "$(cat "${TMP}/vault-unseal-key.txt")"
+
+      vault login "$(cat "${TMP}/vault-root-token.txt")"
+
+      echo "Enable kv secret store"
+      vault secrets enable -path=secret kv
+
+      echo "Create application token"
+      APP_TOKEN=$(vault token create -policy=root -display-name=issuerservice -field=token)
+
+      echo "Writing vault init credentials to Secret ${VAULT_INIT_SECRET_NAME}..."
+      # Delete existing Secret first to handle re-installation cleanly
+      wget -q --no-check-certificate \
+        --method=DELETE \
+        --header="Authorization: Bearer ${KUBE_TOKEN}" \
+        -O /dev/null \
+        "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets/${VAULT_INIT_SECRET_NAME}" 2>/dev/null || true
+
+      BODY=$(printf \
+        '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"%s","namespace":"%s"},"type":"Opaque","stringData":{"unseal-key":"%s","root-token":"%s","EDC_VAULT_HASHICORP_TOKEN":"%s"}}' \
+        "${VAULT_INIT_SECRET_NAME}" "${NAMESPACE}" \
+        "$(tr -d '\n' < "${TMP}/vault-unseal-key.txt")" \
+        "$(tr -d '\n' < "${TMP}/vault-root-token.txt")" \
+        "${APP_TOKEN}")
+
+      if wget -q --no-check-certificate \
+          --header="Authorization: Bearer ${KUBE_TOKEN}" \
+          --header="Content-Type: application/json" \
+          --post-data="${BODY}" \
+          -O /dev/null \
+          "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets"; then
+        echo "Vault init credentials saved to Secret ${VAULT_INIT_SECRET_NAME}"
+      else
+        echo "WARNING: Could not write Vault init Secret"
+      fi
+    extraEnvironmentVars:
+      # Set to "true" to automatically unseal Vault on restart using stored init credentials.
+      # Requires the <release>-vault-credentials Secret to exist (created on first initialization).
+      # Intended for development and testing environments only.
+      VAULT_AUTO_UNSEAL: "true"
+      # Override the auto-derived init credentials Secret name (default: <release>-vault-credentials).
+      # Only set this if you need a custom name.
+      # VAULT_INIT_SECRET_NAME: ""
+
+# Additional volumes on the output Deployment definition.
+volumes: []
+# - name: foo
+#   secret:
+#     secretName: mysecret
+#     optional: false
+
+# Additional volumeMounts on the output Deployment definition.
+volumeMounts: []
+# - name: foo
+#   mountPath: "/etc/foo"
+#   readOnly: true
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# OpenTelemetry configuration for distributed tracing (Jaeger) and metrics (Prometheus).
+# The OTEL Java agent is injected at JVM startup via JVM_ARGS_EXTRA in the container image.
+opentelemetry:
+  # Set to false to disable OTEL instrumentation entirely
+  enabled: true
+  # OTLP/gRPC endpoint for trace export (e.g. Jaeger collector or OpenTelemetry Collector)
+  otlpEndpoint: "http://dataspace-core-jaeger-collector:4317"
+  # Port on which the OTEL Prometheus exporter exposes metrics for Prometheus scraping
+  metricsPort: 9464
+  # OTEL service name for the Issuer Service
+  serviceName: "issuer-service"
+  serviceMonitor:
+    # Enable if kube-prometheus-stack (Prometheus Operator) is installed in the cluster
+    enabled: false
+    # Additional labels to apply to the ServiceMonitor (e.g. to match Prometheus release selector)
+    labels: {}
+  # Capture incoming HTTP request bodies as OTEL span attributes for debugging.
+  # WARNING: bodies may contain sensitive data — keep disabled in production.
+  requestBodyCapture:
+    enabled: false
+    maxBytes: 10000
+
+# Jaeger all-in-one deployment for distributed tracing.
+# Uses in-memory storage by default (suitable for development/staging).
+# For production, switch to Elasticsearch: set storage.type=elasticsearch and configure storage.options.
+jaeger:
+  # Set to false to disable Jaeger deployment (e.g. if Jaeger is managed separately)
+  enabled: true
+  jaeger:
+    enabled: true
+    replicas: 1
+    ingress:
+      enabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        memory: 512Mi

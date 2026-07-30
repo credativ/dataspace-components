@@ -1,0 +1,33 @@
+name: CI - seeders
+
+on:
+  push:
+    branches: [main]
+    paths: ['seeders/**']
+  pull_request:
+    branches: [main]
+    paths: ['seeders/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        seeder: [issuer-seeder, participant-seeder, provider-seeder]
+    defaults:
+      run:
+        working-directory: seeders/${{ matrix.seeder }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - if: hashFiles(format('seeders/{0}/web/requirements.txt', matrix.seeder)) != ''
+        run: pip install -r web/requirements.txt
+      - name: Compile check
+        run: python -m compileall -q .

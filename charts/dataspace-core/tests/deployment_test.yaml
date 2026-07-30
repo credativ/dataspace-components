@@ -1,0 +1,89 @@
+suite: "dataspace-core issuerservice deployment"
+
+templates:
+  - templates/deployment.yaml
+  - templates/secret.yaml
+  - templates/configmap.yaml
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "renders a Deployment"
+    template: templates/deployment.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: "container image contains repository and tag"
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: "^ghcr\\.io/credativ/dataspace-components/.+:.+"
+
+  - it: "exposes web port 10010"
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: web
+            containerPort: 10010
+            protocol: TCP
+
+  - it: "liveness probe targets web port"
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.port
+          value: web
+
+  - it: "liveness path ends with /check/liveness"
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          pattern: ".*/check/liveness$"
+
+  - it: "readiness path ends with /check/readiness"
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          pattern: ".*/check/readiness$"
+
+  - it: "cacerts volume is mounted"
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: cacerts
+          any: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: cacerts
+            mountPath: /app/cacerts
+          any: true
+
+  - it: "client-cert volume absent when clientCertificate.data is empty"
+    template: templates/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: client-cert
+          any: true
+
+  - it: "client-cert volume present when clientCertificate.data is set"
+    template: templates/deployment.yaml
+    set:
+      issuerservice.clientCertificate.data: "dGVzdA=="
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: client-cert
+          any: true

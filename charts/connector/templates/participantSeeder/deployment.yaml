@@ -1,0 +1,90 @@
+{{- if .Values.participantSeeder.enabled }}
+{{- $hasRequests := .Values.participantSeeder.definitions.requests }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "edc-connector-participant-seeder.fullname" . }}
+  labels:
+    {{- include "edc-connector-participant-seeder.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.participantSeeder.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "edc-connector-participant-seeder.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/participantSeeder/secret.yaml") . | sha256sum }}
+      {{- with .Values.participantSeeder.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "edc-connector-participant-seeder.labels" . | nindent 8 }}
+        {{- with .Values.participantSeeder.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "edc-connector-participant-seeder.serviceAccountName" . }}
+      {{- with .Values.participantSeeder.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: participant-seeder
+          {{- with .Values.participantSeeder.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: "{{ .Values.participantSeeder.image.repository }}:{{ .Values.participantSeeder.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.participantSeeder.image.pullPolicy }}
+          command: ["uvicorn"]
+          args: ["web.main:app", "--host", "0.0.0.0", "--port", {{ .Values.participantSeeder.service.port | quote }}]
+          envFrom:
+            - secretRef:
+                name: {{ include "edc-connector-participant-seeder.fullname" . }}-config
+          ports:
+            - name: http
+              containerPort: {{ .Values.participantSeeder.service.port }}
+              protocol: TCP
+          {{- with .Values.participantSeeder.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.participantSeeder.volumeMounts $hasRequests }}
+          volumeMounts:
+            {{- with .Values.participantSeeder.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if $hasRequests }}
+            - name: definitions-requests
+              mountPath: /app/definitions/requests
+            {{- end }}
+          {{- end }}
+      {{- if or .Values.participantSeeder.volumes $hasRequests }}
+      volumes:
+        {{- with .Values.participantSeeder.volumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $hasRequests }}
+        - name: definitions-requests
+          configMap:
+            name: {{ include "edc-connector-participant-seeder.fullname" . }}-definitions-requests
+        {{- end }}
+      {{- end }}
+      {{- with .Values.participantSeeder.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.participantSeeder.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.participantSeeder.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

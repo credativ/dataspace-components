@@ -1,0 +1,41 @@
+name: CI - charts
+
+on:
+  push:
+    branches: [main]
+    paths: ['charts/**']
+  pull_request:
+    branches: [main]
+    paths: ['charts/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: azure/setup-helm@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Add chart repos
+        run: |
+          helm repo add hashicorp https://helm.releases.hashicorp.com
+          helm repo add jaegertracing https://jaegertracing.github.io/helm-charts
+      - name: Set up chart-testing
+        uses: helm/chart-testing-action@v2
+      - name: Run chart-testing (lint)
+        run: ct lint --config ct.yaml
+      - name: Required-values validation
+        run: bash charts/test-required-values.sh
+      - name: Install helm-unittest
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest --version v0.7.1 --verify=false
+      - name: Run helm unittest
+        run: |
+          helm unittest charts/connector
+          helm unittest charts/dataspace-core

@@ -1,0 +1,31 @@
+imagePullSecrets:
+  - name: registry-credentials
+
+issuerservice:
+  arguments: "--log-level=debug"
+  superuserKey: "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo="
+  # not in use right now; provide your own PEM-encoded private key here if enabled
+  privateKeyPEM: ""
+
+vault:
+  extraEnvironmentVars:
+    EDC_VAULT_HASHICORP_TOKEN: "thisisatoken"
+
+ingress:
+  enabled: true
+  className: "nginx"
+  hostname: example.com
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_set_header Accept "application/json";
+
+issuerSeeder:
+  enabled: true
+  ingress:
+    enabled: true
+    className: "nginx"
+    subpath: /issuer-seeder
+    tls: true
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt"

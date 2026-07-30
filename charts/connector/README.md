@@ -1,0 +1,330 @@
+# edc-connector
+
+Helm chart for deploying an EDC Connector with Identity Hub per dataspace participant.
+
+**Version:** 0.1.0 | **EDC version:** 0.7.1  
+**Installed:** once per participant
+
+## Overview
+
+This chart deploys all services needed for one participant to operate in an EDC-based dataspace:
+
+| Component | Description |
+|-----------|-------------|
+| **EDC Connector** | Eclipse Dataspace Connector handling data transfer and policy negotiation |
+| **Identity Hub** | Manages participant identity, Verifiable Credentials, and DID document |
+| **PostgreSQL** | CloudNative-PG cluster for the Identity Hub |
+| **HashiCorp Vault** | Secret store per participant; auto-initialized via `postStart` hook |
+| **EDC System Dashboard** | *(optional)* Web UI for managing the connector (requires MongoDB operator) |
+| **Participant Seeder Dashboard** | *(optional)* Web UI for registering participants in the Identity Hub |
+| **Jaeger** | *(optional)* All-in-one distributed tracing backend |
+
+## Prerequisites
+
+- Kubernetes cluster with the [CloudNative-PG operator](https://github.com/cloudnative-pg/charts) installed
+- A running `dataspace-core` installation with the participant's membership seeded
+- Helm dependencies fetched:
+
+  ```bash
+  cd charts/connector
+  helm dependency update
+  ```
+
+- If the EDC System Dashboard is enabled, the [MongoDB Community Operator](https://github.com/mongodb/helm-charts) must be installed in the target namespace:
+
+  ```bash
+  helm upgrade --install community-operator mongodb/community-operator \
+    --namespace <namespace> \
+    --set community-operator-crds.enabled=false
+  ```
+
+## Installation
+
+```bash
+helm upgrade --install edc . \
+  --namespace aas-dataspace-<participant> \
+  --create-namespace \
+  -f values/values.<participant>.yaml
+```
+
+## Required Values
+
+### EDC Connector
+
+| Value | Description |
+|-------|-------------|
+| `edc.participent_id` | DID of this participant, e.g. `did:web:example.com:participant` |
+| `edc.x_api_key` | API key for the EDC management endpoint |
+| `edc.oauth2Token` | OAuth2 client secret for STS authentication |
+| `edc.issuerID` | DID of the trusted issuer (from `dataspace-core`) |
+| `edc.stsTokenURL` | STS token endpoint URL, e.g. `https://core.example.com/api/sts/token` |
+| `edc.oauthClientID` | OAuth2 client ID (typically the participant DID) |
+| `edc.oauthClientSecretAlias` | Alias of the OAuth2 client secret in Vault |
+| `edc.trustedIssuers` | Comma-separated list of trusted issuer DIDs |
+| `ingress.hostname` | Public hostname for the EDC Connector |
+
+### Identity Hub
+
+| Value | Description |
+|-------|-------------|
+| `identityHub.superuserKey` | Admin credentials in `base64(user).base64(password)` format |
+| `identityHub.ingress.hostname` | Public hostname for the Identity Hub |
+
+## Key Values Reference
+
+### EDC Connector
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `edc.participent_id` | `did:web:change.me` | **Required.** Participant DID |
+| `edc.x_api_key` | `changeit` | **Required.** Management API key |
+| `edc.oauth2Token` | `changeit` | **Required.** OAuth2 client secret |
+| `edc.issuerID` | `did:web:example.com:participant` | **Required.** Trusted issuer DID |
+| `edc.stsTokenURL` | — | **Required.** STS token URL |
+| `edc.oauthClientID` | — | **Required.** OAuth2 client ID |
+| `edc.oauthClientSecretAlias` | — | **Required.** Vault alias for OAuth2 secret |
+| `edc.trustedIssuers` | `did:web:issuer:path` | **Required.** Trusted issuer list |
+| `edc.customCaCertificates` | `{}` | Additional CA certificates (filename → PEM) |
+| `edc.clientCertificate.data` | `""` | PKCS12 client cert for mTLS outbound (base64) |
+| `edc.additionalJvmArgs` | `""` | Extra JVM flags, e.g. `-Dtrust_all_cert=true` |
+| `edc.arguments` | `""` | Extra connector arguments, e.g. `--log-level=debug` |
+
+### EDC Connector — Ingress
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `ingress.enabled` | `true` | Enable Ingress |
+| `ingress.hostname` | `connector.example.com` | **Required.** Public hostname |
+| `ingress.subpath` | `""` | Optional path prefix, e.g. `/participant/edc` |
+| `ingress.className` | `""` | Ingress class, e.g. `nginx` |
+| `ingress.tls` | `true` | Enable TLS |
+| `ingress.tlsCertificate` | `""` | Existing TLS Secret name (leave empty to let cert-manager handle it) |
+| `ingress.annotations` | `{}` | Additional Ingress annotations |
+
+### EDC Connector — Exposed Services
+
+| Service | Port | Path |
+|---------|------|------|
+| Web API | `19191` | `/api` |
+| Control | `19192` | `/control` |
+| Management | `19193` | `/management` |
+| Protocol (DSP) | `19194` | `/protocol` |
+| Public | `19291` | `/public` |
+
+### Identity Hub
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `identityHub.superuserKey` | `c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=` | **Required.** Admin credentials |
+| `identityHub.didWebUseHttps` | `true` | Use HTTPS in DID service endpoints |
+| `identityHub.customCaCertificates` | `{}` | Additional CA certificates (filename → PEM) |
+| `identityHub.clientCertificate.data` | `""` | PKCS12 client cert for mTLS outbound (base64) |
+| `identityHub.arguments` | `""` | Extra connector arguments |
+| `identityHub.ingress.hostname` | `connector.example.com` | **Required.** Public hostname |
+| `identityHub.ingress.subpath` | `""` | Optional path prefix, e.g. `/participant` |
+| `identityHub.ingress.tls` | `true` | Enable TLS |
+| `identityHub.ingress.tlsCertificate` | `""` | Existing TLS Secret name |
+
+### Identity Hub — Exposed Services
+
+| Service | Port | Path |
+|---------|------|------|
+| Web API | `7080` | `/api` |
+| Identity | `7081` | `/api/identity` |
+| Credentials | `7082` | `/api/credentials` |
+| DID | `7083` | `/` |
+| STS | `7084` | `/api/sts` |
+
+### Database (CloudNative-PG)
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `database.instances` | `1` | Number of PostgreSQL replicas |
+| `database.storage.size` | `10Gi` | PVC size per instance |
+
+### Vault
+
+Vault is initialized automatically via a `postStart` lifecycle hook. On first start, the hook initializes Vault, generates an application token, and writes all credentials to the `<release>-vault-credentials` Secret. On subsequent restarts, the hook reads the unseal key from that Secret and unseals Vault automatically.
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `vault.server.extraEnvironmentVars.VAULT_AUTO_UNSEAL` | `true` | Automatically unseal Vault on restart using stored credentials |
+| `vault.server.extraEnvironmentVars.VAULT_INIT_SECRET_NAME` | *(derived)* | Override the auto-derived Secret name (default: `<release>-vault-credentials`) |
+
+Retrieve Vault credentials after installation:
+
+```bash
+# Unseal key and root token
+kubectl get secret -n <namespace> <release>-vault-credentials \
+  -o jsonpath='{.data.unseal-key}' | base64 -d && echo
+kubectl get secret -n <namespace> <release>-vault-credentials \
+  -o jsonpath='{.data.root-token}' | base64 -d && echo
+
+# Application token (used by EDC Connector and Identity Hub)
+kubectl get secret -n <namespace> <release>-vault-credentials \
+  -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d && echo
+```
+
+### OpenTelemetry & Jaeger
+
+Both the EDC Connector and the Identity Hub are instrumented with the OpenTelemetry Java Agent. Traces are exported via OTLP/gRPC.
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `opentelemetry.enabled` | `true` | Enable OTEL instrumentation for both EDC Connector and Identity Hub |
+| `opentelemetry.jaegerEndpoint` | `http://jaeger-collector.monitoring.svc.cluster.local:4317` | OTLP/gRPC endpoint for trace export |
+| `opentelemetry.metricsPort` | `9464` | Port for Prometheus metrics scraping |
+| `opentelemetry.serviceName` | `edc-connector` | OTEL service name for the EDC Connector |
+| `opentelemetry.identityHub.serviceName` | `identity-hub` | OTEL service name for the Identity Hub |
+| `opentelemetry.serviceMonitor.enabled` | `true` | Create a Prometheus Operator `ServiceMonitor` |
+| `jaeger.enabled` | `false` | Deploy Jaeger all-in-one as a subchart in the same namespace |
+
+When `jaeger.enabled: true`, the OTLP endpoint is automatically derived from the release name — no manual `opentelemetry.jaegerEndpoint` override needed.
+
+> **Important:** The default `jaegerEndpoint` points to a `monitoring` namespace that may not exist in your cluster. Either:
+> - Set `jaeger.enabled: true` to deploy Jaeger in the same namespace (endpoint auto-derived)
+> - Set `opentelemetry.jaegerEndpoint` to point to an existing Jaeger collector
+> - Set `opentelemetry.enabled: false` to disable tracing entirely
+
+### EDC System Dashboard (optional)
+
+Enable with `edcSystem.enabled: true`. Requires the MongoDB Community Operator in the namespace.
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `edcSystem.enabled` | `false` | Enable the dashboard |
+| `edcSystem.basePath` | `/` | Base path of the web application |
+| `edcSystem.initialUser.email` | `test@test.com` | Initial admin email (created on first startup) |
+| `edcSystem.initialUser.username` | `test` | Initial admin username |
+| `edcSystem.initialUser.password` | `test` | Initial admin password (bcrypt-hashed at runtime) |
+| `edcSystem.edcProvider.baseURL` | `""` | Override EDC provider URL; derived from `ingress.hostname` if empty |
+| `edcSystem.mongodb.members` | `3` | MongoDB replica set members |
+| `edcSystem.ingress.enabled` | `false` | Enable Ingress for the dashboard |
+| `edcSystem.ingress.hostname` | `edc-system.local` | Dashboard hostname |
+| `edcSystem.ingress.subpath` | `""` | Dashboard path prefix |
+
+### Participant Seeder Dashboard (optional)
+
+An optional web UI for registering participants in the Identity Hub and requesting credentials.
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `participantSeeder.enabled` | `false` | Deploy the Participant Seeder dashboard |
+| `participantSeeder.ingress.enabled` | `false` | Enable Ingress for the dashboard |
+| `participantSeeder.ingress.hostname` | `""` | Hostname for the dashboard |
+| `participantSeeder.ingress.subpath` | `"/participant-seeder"` | Path prefix for the dashboard |
+| `participantSeeder.ingress.tls` | `true` | Enable TLS |
+| `participantSeeder.issuerDID` | `""` | Override issuer DID (defaults to `edc.trustedIssuers`) |
+| `participantSeeder.dashboard.user` | `"admin"` | Login username |
+| `participantSeeder.dashboard.password` | `""` | Login password; leave empty to disable authentication |
+| `participantSeeder.dashboard.sessionSecret` | `""` | Secret for signing session cookies; a random key is generated per restart if unset |
+
+See `docs/seeding.md` for usage.
+
+## Minimal values.yaml Example
+
+```yaml
+imagePullSecrets:
+  - name: regcred
+
+edc:
+  participent_id: "did:web:example.com:participant"
+  x_api_key: "my-api-key"
+  oauth2Token: "my-oauth2-client-secret"
+  issuerID: "did:web:dataspace-core.example.com:issuer"
+  stsTokenURL: "https://dataspace-core.example.com/api/sts/token"
+  oauthClientID: "did:web:example.com:participant"
+  oauthClientSecretAlias: "did:web:example.com:participant-sts-client-secret"
+  trustedIssuers: "did:web:dataspace-core.example.com:issuer"
+
+ingress:
+  enabled: true
+  className: "nginx"
+  hostname: "example.com"
+  subpath: "/participant/edc"
+  tls: true
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt"
+
+identityHub:
+  superuserKey: "dXNlcg==.cGFzc3dvcmQ="
+  ingress:
+    hostname: "example.com"
+    subpath: "/participant"
+    tls: true
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt"
+
+opentelemetry:
+  serviceMonitor:
+    enabled: false  # set true if Prometheus Operator is installed
+
+jaeger:
+  enabled: true  # deploys Jaeger in the same namespace; endpoint is auto-derived
+```
+
+## Testing
+
+### Unit Tests (no cluster required)
+
+Renders all templates locally and asserts on ports, probes, selectors, conditionals, and the `otlpEndpoint` helper.
+
+```bash
+# Install plugin once
+helm plugin install https://github.com/helm-unittest/helm-unittest --version v0.7.1 --verify=false
+
+helm unittest charts/connector
+```
+
+Test suites in `tests/`:
+
+| File | What is tested |
+|---|---|
+| `deployment_test.yaml` | Image, ports (19191, 19193), probes, volume conditionals |
+| `service_selector_test.yaml` | Selector consistency EDC + Identity Hub |
+| `edc_system_toggle_test.yaml` | `edcSystem.enabled` and `participantSeeder.enabled` |
+| `jaeger_toggle_test.yaml` | `edc-connector.otlpEndpoint` helper (static vs. release-name derived) |
+
+### In-Cluster Health Checks
+
+After `helm install` / `helm upgrade`, curl-based test pods verify the liveness endpoints of the running services:
+
+```bash
+helm test <release-name> -n <namespace> --logs --timeout 5m
+```
+
+Endpoints checked:
+- EDC Connector: `GET /api/check/liveness` (port 19191)
+- Identity Hub: `GET /api/check/liveness` (port 7080)
+
+## Post-Installation
+
+After deployment, seed the participant's credentials and keys into the Identity Hub using the participant seeder script or the Participant Seeder dashboard:
+
+```bash
+# See seeders/participant-seeder for details
+```
+
+## Upgrading
+
+### From versions using `edc.vaultToken` / `identityHub.vaultToken`
+
+The Vault token is no longer configured via `values.yaml`. It is generated automatically on
+first start and stored in the `<release>-vault-credentials` Secret under the key
+`EDC_VAULT_HASHICORP_TOKEN`.
+
+Before running `helm upgrade`, create the new Secret with the existing token:
+
+```bash
+OLD_TOKEN=$(kubectl get secret vault-token -n <namespace> \
+  -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d)
+
+kubectl create secret generic <release>-vault-credentials -n <namespace> \
+  --from-literal=EDC_VAULT_HASHICORP_TOKEN="${OLD_TOKEN}"
+```
+
+After a successful upgrade, the `vault-token` Secret is no longer used and can be removed:
+
+```bash
+kubectl delete secret vault-token -n <namespace>
+```

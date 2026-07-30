@@ -1,0 +1,264 @@
+suite: "dataspace-core issuerSeeder definitions"
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  # --- ConfigMap rendering ---
+
+  - it: "no ConfigMaps rendered when definitions are empty (default)"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "no ConfigMaps rendered when autoSeed and deployment are disabled"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: false
+      issuerSeeder.enabled: false
+      issuerSeeder.definitions.participants[0].name: "Example"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "only participants ConfigMap rendered when only participants are defined"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - matchRegex:
+          path: metadata.name
+          pattern: "-definitions-participants$"
+
+  - it: "only attestations ConfigMap rendered when only attestations are defined"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.attestations[0].id: "demo-attestation-def-1"
+    asserts:
+      - hasDocuments:
+          count: 1
+      - matchRegex:
+          path: metadata.name
+          pattern: "-definitions-attestations$"
+
+  - it: "only credentials ConfigMap rendered when only credentials are defined"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.credentials[0].id: "membership-credential-def"
+    asserts:
+      - hasDocuments:
+          count: 1
+      - matchRegex:
+          path: metadata.name
+          pattern: "-definitions-credentials$"
+
+  - it: "all three ConfigMaps rendered when all definition types are set"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+      issuerSeeder.definitions.attestations[0].id: "demo-attestation-def-1"
+      issuerSeeder.definitions.credentials[0].id: "membership-credential-def"
+    asserts:
+      - hasDocuments:
+          count: 3
+
+  - it: "ConfigMap rendered when deployment (not autoSeed) is enabled"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: "participants ConfigMap data entry is non-empty JSON"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example Participant"
+    asserts:
+      - isNotEmpty:
+          path: data["participant-0.json"]
+      - matchRegex:
+          path: data["participant-0.json"]
+          pattern: '"name":"Example Participant"'
+
+  - it: "multiple participants produce separate data keys"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Participant A"
+      issuerSeeder.definitions.participants[1].name: "Participant B"
+    asserts:
+      - isNotEmpty:
+          path: data["participant-0.json"]
+      - isNotEmpty:
+          path: data["participant-1.json"]
+
+  - it: "attestations ConfigMap data entry contains the id field"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.attestations[0].id: "db-attestation-def-1"
+    asserts:
+      - matchRegex:
+          path: data["attestation-0.json"]
+          pattern: '"id":"db-attestation-def-1"'
+
+  - it: "credentials ConfigMap data entry contains the credentialType field"
+    template: templates/issuerSeeder/configmap-definitions.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.credentials[0].credentialType: "MembershipCredential"
+    asserts:
+      - matchRegex:
+          path: data["credential-0.json"]
+          pattern: '"credentialType":"MembershipCredential"'
+
+  # --- Job volumes and volumeMounts ---
+
+  - it: "Job has no volumes when no definitions are configured"
+    template: templates/issuerSeeder/job.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+    asserts:
+      - isNull:
+          path: spec.template.spec.volumes
+
+  - it: "Job has no volumeMounts when no definitions are configured"
+    template: templates/issuerSeeder/job.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].volumeMounts
+
+  - it: "Job mounts participants volume when participants are defined"
+    template: templates/issuerSeeder/job.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-participants
+            mountPath: /app/definitions/participants
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-participants
+          any: true
+
+  - it: "Job participants volume references correct ConfigMap"
+    template: templates/issuerSeeder/job.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-participants
+            configMap:
+              name: RELEASE-NAME-dataspace-core-issuer-seeder-definitions-participants
+
+  - it: "Job does not mount attestations volume when only participants are defined"
+    template: templates/issuerSeeder/job.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-attestations
+          any: true
+
+  - it: "Job mounts all three volumes when all definition types are set"
+    template: templates/issuerSeeder/job.yaml
+    set:
+      issuerSeeder.autoSeed.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+      issuerSeeder.definitions.attestations[0].id: "demo-attestation-def-1"
+      issuerSeeder.definitions.credentials[0].id: "membership-credential-def"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-participants
+            mountPath: /app/definitions/participants
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-attestations
+            mountPath: /app/definitions/attestations
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-credentials
+            mountPath: /app/definitions/credentials
+
+  # --- Deployment volumes and volumeMounts ---
+
+  - it: "Deployment has no definitions volumes when no definitions are configured"
+    template: templates/issuerSeeder/deployment.yaml
+    set:
+      issuerSeeder.enabled: true
+    asserts:
+      - isNull:
+          path: spec.template.spec.volumes
+
+  - it: "Deployment mounts participants volume when participants are defined"
+    template: templates/issuerSeeder/deployment.yaml
+    set:
+      issuerSeeder.enabled: true
+      issuerSeeder.definitions.participants[0].name: "Example"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-participants
+            mountPath: /app/definitions/participants
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-participants
+          any: true
+
+  - it: "Deployment preserves generic volumes alongside definitions volumes"
+    template: templates/issuerSeeder/deployment.yaml
+    values:
+      - ./values.unittest.defs-deployment-volumes.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: custom-vol
+          any: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-participants
+          any: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: custom-vol
+            mountPath: /custom
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-participants
+            mountPath: /app/definitions/participants

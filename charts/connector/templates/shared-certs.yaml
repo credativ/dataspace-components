@@ -1,0 +1,26 @@
+{{- if .Values.global.clientCertificate.data }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "edc-connector.fullname" . }}-shared-client-cert
+  labels:
+    {{- include "edc-connector.labels" . | nindent 4 }}
+type: Opaque
+data:
+  {{ .Values.global.clientCertificate.filename }}: {{ .Values.global.clientCertificate.data }}
+{{- end }}
+
+{{- if .Values.global.customCaCertificates }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "edc-connector.fullname" . }}-shared-cacerts
+  labels:
+    {{- include "edc-connector.labels" . | nindent 4 }}
+stringData:
+  {{- range $key, $cert := .Values.global.customCaCertificates }}
+  {{ $key }}: {{ $cert | quote }}
+  {{- end }}
+{{- end }}

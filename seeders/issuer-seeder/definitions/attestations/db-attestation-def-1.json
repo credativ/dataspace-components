@@ -1,0 +1,9 @@
+{
+  "attestationType": "database",
+  "configuration": {
+    "tableName": "membership_attestations",
+    "dataSourceName": "membership",
+    "idColumn": "holder_id"
+  },
+  "id": "db-attestation-def-1"
+}

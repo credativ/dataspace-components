@@ -1,0 +1,36 @@
+name: Publish Helm chart
+
+on:
+  push:
+    tags: ['chart-*-v*']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  push-chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - run: helm repo add hashicorp https://helm.releases.hashicorp.com
+      - run: helm repo add jaegertracing https://jaegertracing.github.io/helm-charts
+
+      - name: Determine chart from tag
+        id: meta
+        run: |
+          TAG="${{ github.ref_name }}"
+          CHART="${TAG#chart-}"
+          CHART="${CHART%-v*}"
+          echo "chart=$CHART" >> "$GITHUB_OUTPUT"
+
+      - run: helm dependency update charts/${{ steps.meta.outputs.chart }}
+      - run: helm package charts/${{ steps.meta.outputs.chart }}
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - run: helm push ${{ steps.meta.outputs.chart }}-*.tgz oci://ghcr.io/credativ/dataspace-components/charts

@@ -1,0 +1,29 @@
+# Reviewed and accepted findings — not real secrets.
+#
+# "super-user"/"super-secret-key" (base64: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=) is the
+# documented EDC sample default superuser credential, shared across the upstream
+# eclipse-edc/Samples ecosystem. It is meant to be publicly known and overridden in production.
+charts/dataspace-core/values/values.example.core.yaml:generic-api-key:6
+charts/dataspace-core/values/values.example.yaml:generic-api-key:6
+charts/dataspace-core/values/values.test.yaml:generic-api-key:21
+charts/connector/values.yaml:generic-api-key:278
+connector/identity-hub/src/main/docker/Dockerfile:generic-api-key:7
+connector/identity-hub/src/main/docker/Dockerfile:generic-api-key:13
+connector/issuerservice/src/main/docker/Dockerfile:generic-api-key:7
+connector/issuerservice/src/main/docker/Dockerfile:generic-api-key:23
+connector/extensions/superuser-seed/src/test/java/org/eclipse/edc/identityhub/seed/ParticipantContextSeedExtensionTest.java:generic-api-key:92
+connector/extensions/superuser-seed/src/test/java/org/eclipse/edc/identityhub/seed/ParticipantContextSeedExtensionTest.java:generic-api-key:139
+seeders/participant-seeder/env.example:generic-api-key:2
+seeders/participant-seeder/initialize_participant.py:generic-api-key:482
+
+# Documentation placeholders, e.g. base64("user").base64("password") — illustrative only.
+charts/connector/README.md:generic-api-key:250
+charts/dataspace-core/README.md:generic-api-key:181
+
+# Dev-only test keypairs, only ever seeded into the non-persistent InMemoryVault used for local
+# `./gradlew run` sample execution. Structurally unreachable in any real deployment.
+connector/extensions/did-example-resolver/src/main/java/org/eclipse/edc/iam/identitytrust/core/SecretsExtension.java:private-key:52
+connector/transfer/transfer-00-prerequisites/connector/src/main/java/org/eclipse/edc/sample/runtime/SeedVaultExtension.java:private-key:52
+
+# Minified vendor JS — entropy false positive, not a secret.
+dashboard/public/assets/vendors/quill/quill.min.js:generic-api-key:7

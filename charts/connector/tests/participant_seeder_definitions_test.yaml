@@ -1,0 +1,173 @@
+suite: "edc-connector participantSeeder definitions"
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  # --- ConfigMap rendering ---
+
+  - it: "no ConfigMap rendered when requests are empty (default)"
+    template: templates/participantSeeder/configmap-definitions.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "no ConfigMap rendered when autoSeed and deployment are disabled"
+    template: templates/participantSeeder/configmap-definitions.yaml
+    set:
+      participantSeeder.autoSeed.enabled: false
+      participantSeeder.enabled: false
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "ConfigMap rendered when requests are defined and autoSeed enabled"
+    template: templates/participantSeeder/configmap-definitions.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - matchRegex:
+          path: metadata.name
+          pattern: "-definitions-requests$"
+
+  - it: "ConfigMap rendered when requests are defined and deployment enabled"
+    template: templates/participantSeeder/configmap-definitions.yaml
+    set:
+      participantSeeder.enabled: true
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: "ConfigMap data entry is non-empty JSON"
+    template: templates/participantSeeder/configmap-definitions.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+    asserts:
+      - isNotEmpty:
+          path: data["request-0.json"]
+      - matchRegex:
+          path: data["request-0.json"]
+          pattern: '"holderPid":"credential-request-1"'
+
+  - it: "multiple requests produce separate data keys"
+    template: templates/participantSeeder/configmap-definitions.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+      participantSeeder.definitions.requests[1].holderPid: "credential-request-2"
+    asserts:
+      - isNotEmpty:
+          path: data["request-0.json"]
+      - isNotEmpty:
+          path: data["request-1.json"]
+
+  # --- Job volumes and volumeMounts ---
+
+  - it: "Job has no volumes when no requests are configured"
+    template: templates/participantSeeder/job.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+    asserts:
+      - isNull:
+          path: spec.template.spec.volumes
+
+  - it: "Job has no volumeMounts when no requests are configured"
+    template: templates/participantSeeder/job.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].volumeMounts
+
+  - it: "Job mounts requests volume when requests are defined"
+    template: templates/participantSeeder/job.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-requests
+            mountPath: /app/definitions/requests
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-requests
+          any: true
+
+  - it: "Job requests volume references correct ConfigMap"
+    template: templates/participantSeeder/job.yaml
+    set:
+      participantSeeder.autoSeed.enabled: true
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-requests
+            configMap:
+              name: RELEASE-NAME-edc-connector-participant-seeder-definitions-requests
+
+  # --- Deployment volumes and volumeMounts ---
+
+  - it: "Deployment has no definitions volumes when no requests are configured"
+    template: templates/participantSeeder/deployment.yaml
+    set:
+      participantSeeder.enabled: true
+    asserts:
+      - isNull:
+          path: spec.template.spec.volumes
+
+  - it: "Deployment mounts requests volume when requests are defined"
+    template: templates/participantSeeder/deployment.yaml
+    set:
+      participantSeeder.enabled: true
+      participantSeeder.definitions.requests[0].holderPid: "credential-request-1"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-requests
+            mountPath: /app/definitions/requests
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-requests
+          any: true
+
+  - it: "Deployment preserves generic volumes alongside definitions volumes"
+    template: templates/participantSeeder/deployment.yaml
+    values:
+      - ./values.unittest.defs-participant-deployment-volumes.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: custom-vol
+          any: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: definitions-requests
+          any: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: custom-vol
+            mountPath: /custom
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: definitions-requests
+            mountPath: /app/definitions/requests

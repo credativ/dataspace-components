@@ -1,0 +1,13 @@
+{{- if and (or .Values.participantSeeder.enabled .Values.participantSeeder.autoSeed.enabled) .Values.participantSeeder.definitions.requests }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "edc-connector-participant-seeder.fullname" . }}-definitions-requests
+  labels:
+    {{- include "edc-connector-participant-seeder.labels" . | nindent 4 }}
+data:
+  {{- range $i, $r := .Values.participantSeeder.definitions.requests }}
+  request-{{ $i }}.json: {{ $r | toJson | quote }}
+  {{- end }}
+{{- end }}

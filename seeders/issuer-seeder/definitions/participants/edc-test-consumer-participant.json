@@ -1,0 +1,5 @@
+{
+  "did": "did:web:edc-test-consumer.example.com",
+  "holderId": "did:web:edc-test-consumer.example.com",
+  "name": "edc-test-consumer.example.com"
+}

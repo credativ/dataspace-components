@@ -1,0 +1,31 @@
+suite: "dataspace-core issuerSeeder toggle"
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "issuerSeeder Deployment absent when disabled (default)"
+    template: templates/issuerSeeder/deployment.yaml
+    set:
+      issuerSeeder.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "issuerSeeder Deployment present when enabled"
+    template: templates/issuerSeeder/deployment.yaml
+    set:
+      issuerSeeder.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Deployment
+
+  - it: "issuerSeeder Service absent when disabled"
+    template: templates/issuerSeeder/service.yaml
+    set:
+      issuerSeeder.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

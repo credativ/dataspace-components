@@ -1,0 +1,36 @@
+{{- if .Values.ingress.enabled -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "edc-connector.fullname" . }}
+  labels:
+    {{- include "edc-connector.labels" . | nindent 4 }}
+  {{- include "common.ingress.annotations" (dict "ingress" .Values.ingress "context" $ ) | nindent 2 }}
+spec:
+  {{ include "common.ingress.class" (dict "ingress" .Values.ingress "context" $ ) }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    - hosts:
+      - {{ .Values.ingress.hostname}}
+      {{ if .Values.ingress.tlsCertificate }}
+      secretName: {{ .Values.ingress.tlsCertificate }}
+      {{- else -}}
+      secretName: {{ .Values.ingress.hostname }}-tls
+      {{- end -}}
+  {{- end }}
+  rules:
+    {{- range .Values.services }}
+    {{ if .ingress.enabled | default false }}
+    - host: {{ $.Values.ingress.hostname | quote }}
+      http:
+        paths:
+          - path: {{ $.Values.ingress.subpath }}{{ .path }}
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: {{ include "edc-connector.fullname" $ }}
+                port:
+                  number: {{ .port }}
+    {{- end }}
+    {{- end }}
+{{- end }}

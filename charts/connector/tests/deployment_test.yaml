@@ -1,0 +1,85 @@
+suite: "edc-connector deployment"
+
+templates:
+  - templates/deployment.yaml
+  - templates/secret.yaml
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "renders a Deployment"
+    template: templates/deployment.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: "container image contains repository and tag"
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: "^ghcr\\.io/credativ/dataspace-components/.+:.+"
+
+  - it: "exposes web port 19191"
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: web
+            containerPort: 19191
+            protocol: TCP
+
+  - it: "exposes management port 19193"
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: management
+            containerPort: 19193
+            protocol: TCP
+
+  - it: "liveness probe targets web port"
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.port
+          value: web
+
+  - it: "liveness path ends with /check/liveness"
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          pattern: ".*/check/liveness$"
+
+  - it: "cacerts volume is mounted"
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: cacerts
+          any: true
+
+  - it: "client-cert volume absent when edc.clientCertificate.data is empty"
+    template: templates/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: client-cert
+          any: true
+
+  - it: "client-cert volume present when edc.clientCertificate.data is set"
+    template: templates/deployment.yaml
+    set:
+      edc.clientCertificate.data: "dGVzdA=="
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: client-cert
+          any: true

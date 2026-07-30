@@ -1,0 +1,16 @@
+issuerservice:
+  superuserKey: "dXNlcg==.cGFzcw=="
+
+issuerSeeder:
+  enabled: true
+  volumes:
+    - name: custom-vol
+      emptyDir: {}
+  volumeMounts:
+    - name: custom-vol
+      mountPath: /custom
+  definitions:
+    participants:
+      - did: "did:web:example.com"
+        holderId: "did:web:example.com"
+        name: "Example"

@@ -1,0 +1,55 @@
+suite: "edc-connector selector consistency between Deployment and Service"
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "EDC Deployment selector label app.kubernetes.io/name is 'edc-connector'"
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: edc-connector
+
+  - it: "EDC Service selector label app.kubernetes.io/name is 'edc-connector'"
+    template: templates/service.yaml
+    asserts:
+      - equal:
+          path: spec.selector["app.kubernetes.io/name"]
+          value: edc-connector
+
+  - it: "EDC Service exposes web port 19191"
+    template: templates/service.yaml
+    asserts:
+      - contains:
+          path: spec.ports
+          content:
+            name: web
+            port: 19191
+            targetPort: web
+            protocol: TCP
+
+  - it: "IdentityHub Deployment selector label ends with '-identity-hub'"
+    template: templates/identityHub/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          pattern: ".*-identity-hub$"
+
+  - it: "IdentityHub Service selector matches Deployment selector"
+    template: templates/identityHub/service.yaml
+    asserts:
+      - matchRegex:
+          path: spec.selector["app.kubernetes.io/name"]
+          pattern: ".*-identity-hub$"
+
+  - it: "IdentityHub Service exposes web port 7080"
+    template: templates/identityHub/service.yaml
+    asserts:
+      - contains:
+          path: spec.ports
+          content:
+            name: web
+            port: 7080
+            targetPort: web
+            protocol: TCP

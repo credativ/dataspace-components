@@ -1,0 +1,46 @@
+{{- if .Values.edcSystem.enabled }}
+---
+apiVersion: mongodbcommunity.mongodb.com/v1
+kind: MongoDBCommunity
+metadata:
+  name: {{ include "edc-connector-edc-system.fullname" . }}-mongodb
+  labels:
+    {{- include "edc-connector-edc-system.labels" . | nindent 4 }}
+spec:
+  additionalMongodConfig:
+    storage.wiredTiger.engineConfig.journalCompressor: zlib
+  members: {{ .Values.edcSystem.mongodb.members }}
+  security:
+    authentication:
+      ignoreUnknownUsers: true
+      modes:
+      - SCRAM-SHA-1
+  type: ReplicaSet
+  users:
+  - db: {{ .Values.edcSystem.mongodb.database }}
+    name: {{ .Values.edcSystem.mongodb.username }}
+    passwordSecretRef:
+      name: {{ include "edc-connector-edc-system.fullname" . }}-mongodb-user
+    roles:
+    - db: admin
+      name: clusterAdmin
+    - db: admin
+      name: userAdminAnyDatabase
+    - db: {{ .Values.edcSystem.mongodb.database }}
+      name: readWrite
+    - db: {{ .Values.edcSystem.mongodb.database }}
+      name: dbAdmin
+    scramCredentialsSecretName: {{ include "edc-connector-edc-system.fullname" . }}-scram
+  version: {{ .Values.edcSystem.mongodb.version }}
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "edc-connector-edc-system.fullname" . }}-mongodb-user
+  labels:
+    {{- include "edc-connector-edc-system.labels" . | nindent 4 }}
+stringData:
+  username: {{ .Values.edcSystem.mongodb.username }}
+  password: {{ .Values.edcSystem.mongodb.password }}
+{{- end }}

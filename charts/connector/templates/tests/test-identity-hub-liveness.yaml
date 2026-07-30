@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "edc-connector-identity-hub.fullname" . }}-test-liveness
+  labels:
+    {{- include "edc-connector-identity-hub.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+    - name: identity-hub-liveness
+      image: curlimages/curl:8.7.1
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          curl -sf --retry 10 --retry-delay 6 \
+            "http://{{ include "edc-connector-identity-hub.fullname" . }}:{{ .Values.identityHub.services.web.port }}{{ .Values.identityHub.ingress.subpath }}{{ .Values.identityHub.services.web.path }}/check/liveness"

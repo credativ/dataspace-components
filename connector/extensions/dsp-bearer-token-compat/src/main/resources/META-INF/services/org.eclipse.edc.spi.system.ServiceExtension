@@ -1,0 +1,2 @@
+org.eclipse.edc.demo.dcp.compat.ProtocolFilterExtension
+org.eclipse.edc.demo.dcp.compat.OkHttpInterceptorExtension

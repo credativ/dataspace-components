@@ -1,0 +1,48 @@
+{{- if .Values.participantSeeder.autoSeed.enabled }}
+{{- $hasRequests := .Values.participantSeeder.definitions.requests }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "edc-connector-participant-seeder.fullname" . }}-seed
+  labels:
+    {{- include "edc-connector-participant-seeder.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: {{ .Values.participantSeeder.autoSeed.hookDeletePolicy }}
+spec:
+  template:
+    metadata:
+      labels:
+        {{- include "edc-connector-participant-seeder.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: seed-job
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ include "edc-connector-participant-seeder.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: participant-seeder
+          image: "{{ .Values.participantSeeder.image.repository }}:{{ .Values.participantSeeder.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.participantSeeder.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ include "edc-connector-participant-seeder.fullname" . }}-config
+          {{- with .Values.participantSeeder.autoSeed.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if $hasRequests }}
+          volumeMounts:
+            - name: definitions-requests
+              mountPath: /app/definitions/requests
+          {{- end }}
+      {{- if $hasRequests }}
+      volumes:
+        - name: definitions-requests
+          configMap:
+            name: {{ include "edc-connector-participant-seeder.fullname" . }}-definitions-requests
+      {{- end }}
+{{- end }}

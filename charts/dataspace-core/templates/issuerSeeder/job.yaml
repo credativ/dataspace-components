@@ -1,0 +1,73 @@
+{{- if .Values.issuerSeeder.autoSeed.enabled }}
+{{- $hasParticipants := .Values.issuerSeeder.definitions.participants }}
+{{- $hasAttestations := .Values.issuerSeeder.definitions.attestations }}
+{{- $hasCredentials := .Values.issuerSeeder.definitions.credentials }}
+{{- $hasDefinitions := or $hasParticipants $hasAttestations $hasCredentials }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-seed
+  labels:
+    {{- include "dataspace-core-issuer-seeder.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: {{ .Values.issuerSeeder.autoSeed.hookDeletePolicy }}
+spec:
+  template:
+    metadata:
+      labels:
+        {{- include "dataspace-core-issuer-seeder.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: seed-job
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ include "dataspace-core-issuer-seeder.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: issuer-seeder
+          image: "{{ .Values.issuerSeeder.image.repository }}:{{ .Values.issuerSeeder.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.issuerSeeder.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-config
+          {{- with .Values.issuerSeeder.autoSeed.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if $hasDefinitions }}
+          volumeMounts:
+            {{- if $hasParticipants }}
+            - name: definitions-participants
+              mountPath: /app/definitions/participants
+            {{- end }}
+            {{- if $hasAttestations }}
+            - name: definitions-attestations
+              mountPath: /app/definitions/attestations
+            {{- end }}
+            {{- if $hasCredentials }}
+            - name: definitions-credentials
+              mountPath: /app/definitions/credentials
+            {{- end }}
+          {{- end }}
+      {{- if $hasDefinitions }}
+      volumes:
+        {{- if $hasParticipants }}
+        - name: definitions-participants
+          configMap:
+            name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-definitions-participants
+        {{- end }}
+        {{- if $hasAttestations }}
+        - name: definitions-attestations
+          configMap:
+            name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-definitions-attestations
+        {{- end }}
+        {{- if $hasCredentials }}
+        - name: definitions-credentials
+          configMap:
+            name: {{ include "dataspace-core-issuer-seeder.fullname" . }}-definitions-credentials
+        {{- end }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,31 @@
+name: CI - connector
+
+on:
+  push:
+    branches: [main]
+    paths: ['connector/**']
+  pull_request:
+    branches: [main]
+    paths: ['connector/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-build
+      - name: Build
+        run: cd connector && ./gradlew build
+
+  end-to-end-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-build
+      - uses: ./.github/actions/run-tests
+        with:
+          command: cd connector && ./gradlew test -DincludeTags="EndToEndTest"
