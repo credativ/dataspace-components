@@ -12,6 +12,7 @@ __pycache__/
 # Java / Gradle
 build/
 .gradle/
+connector/**/bin/
 
 # IDE / OS
 .idea/
