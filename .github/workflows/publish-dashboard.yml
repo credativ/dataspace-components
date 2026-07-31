@@ -3,6 +3,9 @@ name: Publish dashboard image
 on:
   push:
     tags: ['dashboard-v*']
+  # Manual re-run: pick the target dashboard-v* tag as the ref in the "Run
+  # workflow" dialog, since the image tag is derived from github.ref_name.
+  workflow_dispatch: {}
 
 permissions:
   contents: read

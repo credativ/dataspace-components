@@ -3,6 +3,11 @@ name: Publish seeder images
 on:
   push:
     tags: ['issuer-seeder-v*', 'participant-seeder-v*']
+  # Manual re-run: pick the target issuer-seeder-v*/participant-seeder-v* tag
+  # as the ref in the "Run workflow" dialog. Each matrix entry's steps are
+  # gated on github.ref_name matching that seeder's tag prefix, so dispatching
+  # against a branch (or the other seeder's tag) silently runs no steps.
+  workflow_dispatch: {}
 
 permissions:
   contents: read

@@ -3,6 +3,9 @@ name: Publish connector images
 on:
   push:
     tags: ['connector-v*']
+  # Manual re-run: pick the target connector-v* tag as the ref in the "Run
+  # workflow" dialog, since the image tag is derived from github.ref_name.
+  workflow_dispatch: {}
 
 permissions:
   contents: read

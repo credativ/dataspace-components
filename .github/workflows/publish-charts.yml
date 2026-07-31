@@ -3,6 +3,9 @@ name: Publish Helm chart
 on:
   push:
     tags: ['chart-*-v*']
+  # Manual re-run: pick the target chart-*-v* tag as the ref in the "Run
+  # workflow" dialog, since the chart name is parsed from github.ref_name.
+  workflow_dispatch: {}
 
 permissions:
   contents: read
