@@ -1,54 +1,45 @@
-# EDC Samples
+# Connector
 
-This repository provides samples for the Eclipse Dataspace Components (EDC) project, that aim to support the
-onboarding process for new community members. The samples are sorted by scope for easy navigation and serve as a
-step-by-step guide for getting familiar with the project. The code and a detailed documentation for each sample reside
-in the respective module.
+Gradle multi-module Java project for the Eclipse Dataspace Components (EDC) based runtimes used by
+this platform. For the overall system (dashboard, seeders, Helm charts) see the [repository
+root README](../README.md); for component diagrams and how these runtimes fit together see
+[`docs/architecture.md`](../docs/architecture.md).
 
 ## Prerequisites
 
-The samples assume a working knowledge of the **EDC nomenclature**. If you do not know about the EDC nomenclature we
-strongly advise reading the [documentation](https://eclipse-edc.github.io/docs/#/) and/or watching the
-[introductory videos](https://www.youtube.com/@eclipsedataspaceconnector9622/featured).
+Building requires **Java 17+** and a working knowledge of Git, Gradle, and the [EDC
+nomenclature](https://eclipse-edc.github.io/docs/#/). Command examples use `bash` and Unix-style
+paths; on Windows, adapt the paths or use WSL2.
 
-Also, a working knowledge of **Git**, **Gradle**, **Java** and **HTTP** is presumed.
+## Runtimes
 
-We'll assume that you've just checked out the samples code base and have **Java 17+** installed on your development
-machine. If not, please download and install JDK 17+ for your OS.
+Each runtime is an independently built, independently deployed EDC `BaseRuntime` application
+(shadow JAR + Docker image), assembled from EDC core modules plus a subset of the [shared
+extensions](#extensions) below.
 
-Command examples in this document will use the `bash` syntax and use Unix-style paths, but any other shell should be
-fine as well. If you're using Windows you either need to adapt the paths or use WSL2.
+| Module | Purpose | Docs |
+|---|---|---|
+| [`edc-connector/`](edc-connector/) | The dataspace connector: provider/consumer contract negotiation and data transfer (DSP, control plane, data plane). Built and deployed via the root [`Dockerfile`](Dockerfile). | [`edc-connector/README.md`](edc-connector/README.md), [build/run instructions](../README.md#build) |
+| [`identity-hub/`](identity-hub/) | DCP Identity Hub: manages this participant's Verifiable Credentials and responds to presentation requests. | [`identity-hub/README.md`](identity-hub/README.md) |
+| [`issuerservice/`](issuerservice/) | Issues Verifiable Credentials to participants (membership, dataprocessor, etc.) and manages credential/attestation definitions. | [`issuerservice/README.md`](issuerservice/README.md) |
+| [`registrationservice/`](registrationservice/) | EDC Registration Service runtime, bundling connector, Identity Hub, and registration-service extensions into one process. Present in the build but not currently published as an image or deployed by the Helm charts — no dedicated docs yet. | — |
 
-## Scopes
+## Extensions
 
-The samples are separated by scope, where each scope has a different focus. Depending on what you want to learn more
-about, you can choose the scope to look at. More scopes may be added in the future, so be sure to check back regularly.
+Shared `ServiceExtension` modules under [`extensions/`](extensions/), pulled into one or more of
+the runtimes above via `runtimeOnly(project(":extensions:..."))` in each runtime's
+`build.gradle.kts`.
 
-> **If you are new to the project, it is advisable to start with the `basic` scope. The samples in this scope teach the
-> very basics about using the EDC framework, which are presupposed in all other scopes!**
-
-### [Basic](./basic/README.md)
-
-The samples in this scope teach you how to get started with the EDC framework. You will e.g. learn how to set up and run
-a connector and how to create your own extensions. What you learn here will be used in all other samples. Click the
-link above to learn about the basic samples in more detail.
-
-All basic samples are located in the `basic` directory.
-
-### [Advanced](./advanced/README.md)
-
-Collection of advanced topics regarding the EDC framework.
-Click the link above to learn about the transfer samples in more detail.
-
-All transfer samples are located in the `advanced` directory.
-
-### [Policy](./policy/README.md)
-
-These samples deal with the topic of policies and their evaluation and enforcement. They will teach you what
-configurations you need to make to enable the evaluation of specific policy rules and constraint and how to provide
-custom code for their enforcement.
-
-All policy samples are located in the `policy` directory.
+| Module | Purpose | Docs |
+|---|---|---|
+| [`dcp-impl`](extensions/dcp-impl/) | Policy evaluation functions for the Dataspace Connectivity Protocol (DCP) Identity and Trust flow. | [README](extensions/dcp-impl/README.md) |
+| [`did-example-resolver`](extensions/did-example-resolver/) | Seeds security keys into the EDC in-memory Vault for local/demo runs. | [README](extensions/did-example-resolver/README.md) |
+| [`did-policy`](extensions/did-policy/) | `HolderIdentifier` policy constraint — access control on a counterparty's `credentialSubject.holderIdentifier` claim (this dataspace's equivalent of the Tractus-X BPN/BPNL policy). | [README](extensions/did-policy/README.md) |
+| [`dsp-bearer-token-compat`](extensions/dsp-bearer-token-compat/) | Restores acceptance of non-`Bearer`-prefixed DSP tokens, for interop with older Tractus-X EDC connectors. | [docs/dsp-bearer-token-compat.md](../docs/dsp-bearer-token-compat.md) |
+| [`contract-negotiation-scope-compat`](extensions/contract-negotiation-scope-compat/) | Translates the Tractus-X `org.eclipse.tractusx.vc.type` scope alias to the upstream EDC scope, for interop during contract negotiation. | [docs/contract-negotiation-scope-compat.md](../docs/contract-negotiation-scope-compat.md) |
+| [`mtls-client-cert`](extensions/mtls-client-cert/) | Provides an `OkHttpClient` configured for mutual TLS (mTLS) on all outbound connections, replacing the runtime's default HTTP client. | [README](extensions/mtls-client-cert/README.md) |
+| [`request-body-capture`](extensions/request-body-capture/) | Captures HTTP request bodies as OpenTelemetry span attributes, for debugging in Jaeger. | — |
+| [`superuser-seed`](extensions/superuser-seed/) | Seeds a "super-user" participant into the Identity Hub on startup. | [README](extensions/superuser-seed/README.md) |
 
 ## Contributing
 
