@@ -1,6 +1,6 @@
 FROM eclipse-temurin:17
 
-ARG JAR=./transfer/transfer-00-prerequisites/connector/build/libs/connector.jar
+ARG JAR=./edc-connector/build/libs/connector.jar
 ARG APP_USER=edc-connector
 ARG APP_UID=10100
 
@@ -45,7 +45,7 @@ RUN mkdir /app/cacerts && mkdir /app/client-certs
 
 COPY keytool-generator.sh .
 COPY ${JAR} edc-runtime.jar
-COPY transfer/transfer-00-prerequisites/connector/build/otel/opentelemetry-javaagent.jar /app/opentelemetry-javaagent.jar
+COPY edc-connector/build/otel/opentelemetry-javaagent.jar /app/opentelemetry-javaagent.jar
 
 HEALTHCHECK NONE
 

@@ -23,6 +23,8 @@ charts/dataspace-core/README.md:generic-api-key:181
 # Dev-only test keypairs, only ever seeded into the non-persistent InMemoryVault used for local
 # `./gradlew run` sample execution. Structurally unreachable in any real deployment.
 connector/extensions/did-example-resolver/src/main/java/org/eclipse/edc/iam/identitytrust/core/SecretsExtension.java:private-key:52
+connector/edc-connector/src/main/java/org/eclipse/edc/sample/runtime/SeedVaultExtension.java:private-key:52
+# Historical path, pre edc-connector rename — still present in older commits.
 connector/transfer/transfer-00-prerequisites/connector/src/main/java/org/eclipse/edc/sample/runtime/SeedVaultExtension.java:private-key:52
 
 # Minified vendor JS — entropy false positive, not a secret.

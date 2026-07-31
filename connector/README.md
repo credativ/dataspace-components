@@ -35,13 +35,6 @@ link above to learn about the basic samples in more detail.
 
 All basic samples are located in the `basic` directory.
 
-### [Transfer](./transfer/README.md)
-
-This scope revolves around the topic of data transfer. In these samples you will learn how a data transfer works in the
-EDC and run different transfer scenarios. Click the link above to learn about the transfer samples in more detail.
-
-All transfer samples are located in the `transfer` directory.
-
 ### [Advanced](./advanced/README.md)
 
 Collection of advanced topics regarding the EDC framework.

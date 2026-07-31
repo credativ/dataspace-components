@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - image: connector
-            gradle-task: transfer:transfer-00-prerequisites:connector:build
+            gradle-task: edc-connector:build
             dockerfile: Dockerfile
           - image: identity-hub
             gradle-task: identity-hub:build

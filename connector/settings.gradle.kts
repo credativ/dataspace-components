@@ -37,7 +37,7 @@ include(":extensions:contract-negotiation-scope-compat")
 include(":extensions:mtls-client-cert")
 include(":extensions:did-policy")
 
-include(":transfer:transfer-00-prerequisites:connector")
+include(":edc-connector")
 include(":issuerservice")
 include(":identity-hub")
 

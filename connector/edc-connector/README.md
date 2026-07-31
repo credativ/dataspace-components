@@ -1,6 +1,6 @@
 # Connector Runtime
 
-Custom connector runtime for transfer sample 00.
+Custom connector runtime for the EDC connector.
 
 ## Extensions
 
@@ -10,4 +10,4 @@ Custom connector runtime for transfer sample 00.
 
 Provides a custom `OkHttpClient` bean configured for mutual TLS (mTLS). The bean is produced via `@Provider` and replaces the default EDC HTTP client globally within this runtime.
 
-See [`extensions/mtls-client-cert/README.md`](../../extensions/mtls-client-cert/README.md) for full documentation including configuration reference.
+See [`extensions/mtls-client-cert/README.md`](../extensions/mtls-client-cert/README.md) for full documentation including configuration reference.

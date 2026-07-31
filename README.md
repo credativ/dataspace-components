@@ -140,14 +140,14 @@ Build the connector JAR:
 
 ```bash
 # Build the connector only
-./gradlew transfer:transfer-00-prerequisites:connector:build
+./gradlew edc-connector:build
 
 # Build the entire project (skipping tests and Checkstyle)
 ./gradlew clean build -x checkstyleMain -x checkstyleTest -x checkstyleTestFixtures
 ```
 
 The generated artifact is located at:
-[`connector/transfer/transfer-00-prerequisites/connector/build/libs/connector.jar`](connector/transfer/transfer-00-prerequisites/connector/build/libs/)
+[`connector/edc-connector/build/libs/connector.jar`](connector/edc-connector/build/libs/)
 
 ### Running the Connectors
 
@@ -155,25 +155,25 @@ Run the following commands from the [`connector/`](connector/) directory. The sa
 
 ```bash
 keytool -genkeypair -alias connector -keyalg RSA -keysize 2048 -validity 365 \
-  -keystore transfer/transfer-00-prerequisites/resources/certs/cert.pfx -storetype PKCS12 \
+  -keystore edc-connector/config/certs/cert.pfx -storetype PKCS12 \
   -storepass <keystore-password> \
   -dname "CN=localhost, OU=Dev, O=Example, L=City, ST=State, C=US"
 ```
 
 **Provider:**
 ```bash
-java "-Dedc.keystore=transfer/transfer-00-prerequisites/resources/certs/cert.pfx" \
+java "-Dedc.keystore=edc-connector/config/certs/cert.pfx" \
      "-Dedc.keystore.password=<keystore-password>" \
-     "-Dedc.fs.config=transfer/transfer-00-prerequisites/resources/configuration/provider-configuration.properties" \
-     -jar transfer/transfer-00-prerequisites/connector/build/libs/connector.jar
+     "-Dedc.fs.config=edc-connector/config/configuration/provider-configuration.properties" \
+     -jar edc-connector/build/libs/connector.jar
 ```
 
 **Consumer** (separate terminal):
 ```bash
-java "-Dedc.keystore=transfer/transfer-00-prerequisites/resources/certs/cert.pfx" \
+java "-Dedc.keystore=edc-connector/config/certs/cert.pfx" \
      "-Dedc.keystore.password=<keystore-password>" \
-     "-Dedc.fs.config=transfer/transfer-00-prerequisites/resources/configuration/consumer-configuration.properties" \
-     -jar transfer/transfer-00-prerequisites/connector/build/libs/connector.jar
+     "-Dedc.fs.config=edc-connector/config/configuration/consumer-configuration.properties" \
+     -jar edc-connector/build/libs/connector.jar
 ```
 
 ### OAuth2.0

@@ -143,4 +143,4 @@ extensions/dsp-bearer-token-compat/
 
 The module is registered in `settings.gradle.kts` and pulled into the connector runtime via
 `runtimeOnly(project(":extensions:dsp-bearer-token-compat"))` in
-`transfer/transfer-00-prerequisites/connector/build.gradle.kts`.
+`edc-connector/build.gradle.kts`.
