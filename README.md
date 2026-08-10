@@ -199,6 +199,7 @@ Container images are published to `ghcr.io/credativ/dataspace-components/<compon
 | Resource | Description |
 |---|---|
 | [`docs/quick-start.md`](docs/quick-start.md) | Quick-start guide (Kubernetes & local) |
+| [`docs/local-testing.md`](docs/local-testing.md) | Local build/image/chart/e2e testing via `make` |
 | [`charts/README.md`](charts/README.md) | Kubernetes Helm deployment |
 | [`connector/README.md`](connector/README.md) | Connector details and extensions |
 | [`docs/edc-policies.md`](docs/edc-policies.md) | EDC policy documentation with ODRL examples |

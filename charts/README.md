@@ -89,6 +89,11 @@ helm test <release-name> -n <namespace> --logs --timeout 5m
 
 Test pods are located in `templates/tests/` of each chart and are picked up automatically by `helm test`.
 
+Running this locally against a throwaway `kind` cluster, wired to freshly built
+images instead of published ones, is automated by `make e2e` — see
+[`docs/local-testing.md`](../docs/local-testing.md). `make charts-lint` automates
+Layer 1a and 1b above in one command, no local `helm`/`ct` install required.
+
 ---
 
 ## Dashboard

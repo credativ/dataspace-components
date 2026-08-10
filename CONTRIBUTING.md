@@ -16,11 +16,17 @@ Each component builds independently:
 | Component | Build |
 |---|---|
 | `connector/` | `./gradlew build` |
-| `dashboard/` | `npm ci && npm test` |
+| `dashboard/` | `npm ci` (no test script defined yet) |
 | `seeders/*` | `pip install -r requirements.txt` |
 | `charts/*` | `helm unittest charts/<chart>`, `ct lint` |
 
 CI runs per component based on which paths changed (see `.github/workflows/`).
+
+Alternatively, `make build`, `make images`, `make charts-lint`, and `make e2e`
+run all of the above (plus a real local Kubernetes deploy) fully
+containerized — no local JDK/Node/Python/`helm`/`ct` install required, only
+Docker (and `kind`/`kubectl`/`helm` for `make e2e`). See
+[`docs/local-testing.md`](docs/local-testing.md).
 
 ## Commit messages
 
