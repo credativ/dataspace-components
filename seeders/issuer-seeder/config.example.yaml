@@ -3,6 +3,10 @@ issuer:
   key: "your-api-key-here"
   # Hostname of the issuer service (without scheme)
   domain: "dataspace-core.example.com/issuer"
+  # Optional: override for the admin API (attestations/credentialdefinitions/holders),
+  # which runs on a separate web context/port from the identity API. Only needed
+  # when domain doesn't already route both paths (e.g. no Ingress in front).
+  # admin_domain: "dataspace-core.example.com:10013"
   # Decentralized Identifier for the issuer
   did: "did:web:dataspace-core.example.com:issuer"
 

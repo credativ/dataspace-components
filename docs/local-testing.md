@@ -160,9 +160,58 @@ manual copy-paste commands against a pre-existing cluster:
 1. `kind create cluster --name $(KIND_CLUSTER)` (default `dataspace-components`) — skipped if a cluster of that name already exists. Explicitly named, never the bare default `kind` cluster, so it can't clobber an unrelated kind cluster already on the machine.
 2. `kind load docker-image` all 6 images into it (no registry pull needed — matches `pullPolicy: IfNotPresent`).
 3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources) and the MongoDB Community Operator (into `$(EDC_NAMESPACE)`, default `participant-a` — needed because `edcSystem.enabled=true` creates a `MongoDBCommunity` CR there; CRD install is skipped if the CRDs already exist, so re-runs are safe). Vault is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
-4. `helm upgrade --install dataspace-core charts/dataspace-core` with the chart's own documented dev values file (`values/values.example.core.yaml`) plus local image tags.
-5. `helm upgrade --install edc charts/connector` with `edcSystem` (dashboard) and `participantSeeder` enabled, local image tags, and `edcSystem.mongodb.password` set explicitly (it's a hard-required value with no default — the install fails immediately and clearly without it).
+4. `helm upgrade --install dataspace-core charts/dataspace-core` with the chart's own documented dev values file (`values/values.example.core.yaml`), a small `values/values.e2e.yaml` overlay with minimal seed definitions, and local image tags.
+5. `helm upgrade --install edc charts/connector` with `edcSystem` (dashboard) and `participantSeeder` enabled, its own `values/values.e2e.yaml` overlay, local image tags, and `edcSystem.mongodb.password` set explicitly (it's a hard-required value with no default — the install fails immediately and clearly without it).
 6. `helm test dataspace-core` and `helm test edc` — the actual pass/fail signal, driven by the `templates/tests/*.yaml` liveness hooks already shipped in each chart.
+
+### Auto-seeding coverage
+
+`AUTO_SEED` (default `true`) additionally exercises the issuerSeeder/participantSeeder
+[auto-seeding](auto-seeding.md) hook Jobs, using the minimal definitions in
+`charts/dataspace-core/values/values.e2e.yaml` / `charts/connector/values/values.e2e.yaml`:
+one participant (`did:web:participant-a.e2e.local`), a `demo`-type attestation, a
+`MembershipCredential` definition, and a matching credential request. Set
+`AUTO_SEED=false` to skip this (e.g. `make e2e AUTO_SEED=false`).
+
+Both seeder Jobs are Helm `post-install,post-upgrade` hooks — `--wait` blocks on
+them and a failing hook fails the whole `helm upgrade --install` command, so
+"the install succeeded" already means "the seeder Job exited 0".
+
+**Verified, and what this does/doesn't prove:** with `AUTO_SEED=true`, the
+participant is actually registered as a holder on the issuer and as a
+participant on the Identity Hub, the attestation and credential definition
+are created on the issuer, and the credential request is accepted (all
+confirmed by querying the REST APIs directly from an in-cluster debug pod).
+**Not verified:** that a `MembershipCredential` is actually issued — the
+credential request only triggers the *asynchronous* DCP issuance protocol,
+during which the Identity Hub and Issuer Service resolve each other's
+`did:web` DIDs over real HTTPS. Neither exists here (no Ingress, no TLS), so
+the request is accepted but the credential never arrives; `GET .../credentials`
+for the participant stays `[]`. This is the same scope boundary as the rest of
+`make e2e` (see the top of this doc) — Layer 2 only, not the real business flow.
+
+Since the charts route the identity/admin APIs through a single public
+Ingress hostname by default (no port, path-based routing), and `make e2e` has
+no Ingress, the seeder Jobs are instead pointed directly at each Service's
+own port via `--set`:
+- `identityHub.ingress.hostname`/`identityHub.ingress.tls=false` — routes the
+  participant seeder to the identity-hub Service directly (port 7081).
+- `issuerSeeder.ingress.hostname`/`ingress.tls=false` — routes the issuer
+  seeder's identity-API calls to the issuerservice Service (port 10015).
+- `issuerSeeder.adminDomain` — the issuer's admin API (attestations/
+  credentialdefinitions/holders) runs on a *separate* port (10013) from the
+  identity API; this new value (see [`docs/auto-seeding.md`](auto-seeding.md))
+  points the issuer seeder's admin-path calls at it directly. Only needed when
+  bypassing Ingress like this — a real deployment leaves it unset.
+- Both charts' Ingress resources are disabled (`ingress.enabled=false` /
+  `issuerSeeder.ingress.enabled=false`) — otherwise Kubernetes rejects them,
+  since a `host: name:port` value isn't a valid Ingress hostname.
+
+This uncovered two real, pre-existing bugs in both seeder scripts (fixed
+independently of `make e2e`): `PARTICIPANT_DOMAIN`/`ISSUER_DOMAIN` already
+arrive from the chart with a scheme prefix (`https://...`), but both scripts
+unconditionally re-prepended `https://`, producing a malformed
+`https://https://...` URL whenever real seed definitions were used via Helm.
 
 **What it tests:** that the chart and the freshly-built image actually agree
 with each other and reconcile into healthy pods — wrong env var names, a
@@ -216,5 +265,6 @@ Pass as `make TARGET VAR=value`:
 | `CORE_NAMESPACE` | `dataspace-core` | Namespace `dataspace-core` is installed into |
 | `EDC_NAMESPACE` | `participant-a` | Namespace the `connector` chart is installed into |
 | `HELM_TIMEOUT` | `5m` | Timeout for every `--wait`/`helm test` call in `make e2e` |
+| `AUTO_SEED` | `true` | Enables the issuerSeeder/participantSeeder auto-seeding hook Jobs in `make e2e` |
 
 `make help` prints this same reference plus the scope-boundary reminder.

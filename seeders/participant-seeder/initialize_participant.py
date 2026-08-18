@@ -123,12 +123,21 @@ def make_ssl_context(config: Config) -> ssl.SSLContext:
 
 def do_request(req: request.Request, config: Config):
     ctx = make_ssl_context(config)
-    opener = request.build_opener(request.HTTPSHandler(context=ctx))
+    opener = request.build_opener(request.HTTPHandler(), request.HTTPSHandler(context=ctx))
     return opener.open(req)
 
 
+def base_url(domain: str) -> str:
+    """domain may already include a scheme (as supplied by the Helm chart's
+    PARTICIPANT_DOMAIN/PARTICIPANT_EDC_DOMAIN); only default to https when it doesn't
+    (matching config.yaml's documented "hostname without scheme" convention)."""
+    if domain.startswith("http://") or domain.startswith("https://"):
+        return domain
+    return f"https://{domain}"
+
+
 def api_request(config: Config, method, path, data=None, headers=None):
-    url = f"https://{config.domain}{path}"
+    url = f"{base_url(config.domain)}{path}"
 
     req_headers = {
         "Content-Type": "application/json",
@@ -197,8 +206,8 @@ def check_participant_exists(config: Config):
     return False
 
 def create_participant(config: Config):
-    ih_url = f"https://{config.domain}"
-    edc_url = f"https://{config.edc_domain}" if config.edc_domain else ih_url
+    ih_url = base_url(config.domain)
+    edc_url = base_url(config.edc_domain) if config.edc_domain else ih_url
     target_endpoints = [
         {
             "type": "CredentialService",

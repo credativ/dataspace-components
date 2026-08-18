@@ -39,9 +39,27 @@ The Job receives the following environment variables from a Kubernetes Secret th
 |---|---|
 | `ISSUER_KEY` | `issuerservice.superuserKey` |
 | `ISSUER_DOMAIN` | derived from chart ingress values |
+| `ISSUER_ADMIN_DOMAIN` | `issuerSeeder.adminDomain`, only set if non-empty |
 | `ISSUER_DID` | derived from chart ingress values |
 
 `issuerservice.superuserKey` is required for the chart regardless of seeding — no additional configuration is needed.
+
+### Admin API domain override
+
+The issuer service's admin API (attestations, credential definitions, holders —
+everything under `/api/admin/...`) runs on a separate web context/port from the
+identity API (`/api/identity/...`) that `ISSUER_DOMAIN` targets. In a real
+deployment, an Ingress routes both paths through the same public hostname, so
+`ISSUER_DOMAIN` alone is enough. If seeding without an Ingress in front (e.g. a
+local test cluster, hitting the Service directly), set `issuerSeeder.adminDomain`
+to the admin port's own reachable address:
+
+```yaml
+issuerSeeder:
+  adminDomain: "http://<issuerservice-host>:<issueradmin-port>"
+```
+
+Leave it unset for any deployment where Ingress already routes both paths.
 
 ### Definitions
 

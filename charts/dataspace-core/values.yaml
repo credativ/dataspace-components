@@ -259,6 +259,13 @@ issuerSeeder:
     # Overrides the image tag whose default is the chart appVersion.
     tag: ""
 
+  # Overrides the admin API (attestations/credentialdefinitions/holders) target,
+  # which otherwise defaults to the same host as ISSUER_DOMAIN. The admin API runs
+  # on a separate web context/port from the identity API; a real deployment routes
+  # both through the same public hostname via Ingress path rules. Only needed when
+  # bypassing Ingress (e.g. hitting the Service directly in a local test cluster).
+  adminDomain: ""
+
   # Set to true to run the seeder script once after install/upgrade via a Helm hook Job
   autoSeed:
     enabled: false

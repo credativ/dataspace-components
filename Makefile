@@ -29,6 +29,19 @@ KIND_CLUSTER   ?= dataspace-components
 CORE_NAMESPACE ?= dataspace-core
 EDC_NAMESPACE  ?= participant-a
 HELM_TIMEOUT   ?= 5m
+# Auto-seeding (issuerSeeder/participantSeeder) is on by default in `make e2e`;
+# set AUTO_SEED=false to disable it (e.g. `make e2e AUTO_SEED=false`).
+AUTO_SEED      ?= true
+
+# In-cluster Service DNS + port for the seeder Jobs to reach the identity/admin
+# APIs directly, bypassing Ingress (none is deployed by this Makefile). Ports
+# come from each chart's Service definition (identity-hub: identity=7081;
+# issuerservice: identity=10015, issueradmin=10013).
+IDENTITY_HUB_SVC := edc-edc-connector-identity-hub.$(EDC_NAMESPACE).svc.cluster.local:7081
+ISSUER_SVC       := dataspace-core.$(CORE_NAMESPACE).svc.cluster.local:10015
+ISSUER_ADMIN_SVC := dataspace-core.$(CORE_NAMESPACE).svc.cluster.local:10013
+E2E_PARTICIPANT_DID := did:web:participant-a.e2e.local
+E2E_ISSUER_DID       := did:web:dataspace-core.example.com:issuer
 
 GRADLE_IMAGE := eclipse-temurin:17
 NODE_IMAGE   := node:24.10.0-trixie-slim
@@ -55,10 +68,13 @@ help:
 	@echo ""
 	@echo "Vars (override with make VAR=value ...):"
 	@echo "  IMAGE_TAG=$(IMAGE_TAG) KIND_CLUSTER=$(KIND_CLUSTER) CORE_NAMESPACE=$(CORE_NAMESPACE)"
-	@echo "  EDC_NAMESPACE=$(EDC_NAMESPACE) HELM_TIMEOUT=$(HELM_TIMEOUT)"
+	@echo "  EDC_NAMESPACE=$(EDC_NAMESPACE) HELM_TIMEOUT=$(HELM_TIMEOUT) AUTO_SEED=$(AUTO_SEED)"
 	@echo ""
 	@echo "NOTE: 'make e2e' only verifies pods come up healthy (Layer 2 liveness checks)."
 	@echo "It does NOT exercise the real business flow, which needs an external BaSyx + Keycloak."
+	@echo "AUTO_SEED=true (default) additionally seeds a participant + membership credential"
+	@echo "definition and submits a credential request; it verifies the seeder Jobs succeed,"
+	@echo "not that the async DCP credential issuance itself completes. AUTO_SEED=false skips this."
 
 .PHONY: check-docker
 check-docker:
@@ -256,13 +272,20 @@ deploy-core: charts-deps cluster-prereqs
 	helm upgrade --install dataspace-core charts/dataspace-core \
 		--namespace $(CORE_NAMESPACE) --create-namespace \
 		-f charts/dataspace-core/values/values.example.core.yaml \
+		-f charts/dataspace-core/values/values.e2e.yaml \
 		--set image.tag=$(IMAGE_TAG) \
 		--set issuerSeeder.image.tag=$(IMAGE_TAG) \
+		--set issuerSeeder.autoSeed.enabled=$(AUTO_SEED) \
+		--set ingress.tls=false \
+		--set issuerSeeder.ingress.enabled=false \
+		--set issuerSeeder.ingress.hostname=$(ISSUER_SVC) \
+		--set issuerSeeder.adminDomain=http://$(ISSUER_ADMIN_SVC) \
 		--wait --timeout $(HELM_TIMEOUT)
 
 deploy-connector: charts-deps cluster-prereqs deploy-core
 	helm upgrade --install edc charts/connector \
 		--namespace $(EDC_NAMESPACE) --create-namespace \
+		-f charts/connector/values/values.e2e.yaml \
 		--set image.tag=$(IMAGE_TAG) \
 		--set identityHub.image.tag=$(IMAGE_TAG) \
 		--set edcSystem.enabled=true \
@@ -270,6 +293,12 @@ deploy-connector: charts-deps cluster-prereqs deploy-core
 		--set edcSystem.mongodb.password=changeit \
 		--set participantSeeder.enabled=true \
 		--set participantSeeder.image.tag=$(IMAGE_TAG) \
+		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \
+		--set edc.participent_id=$(E2E_PARTICIPANT_DID) \
+		--set participantSeeder.issuerDID=$(E2E_ISSUER_DID) \
+		--set identityHub.ingress.hostname=$(IDENTITY_HUB_SVC) \
+		--set identityHub.ingress.tls=false \
+		--set ingress.enabled=false \
 		--wait --timeout $(HELM_TIMEOUT)
 
 helm-test-core: deploy-core

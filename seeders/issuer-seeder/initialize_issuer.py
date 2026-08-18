@@ -30,6 +30,7 @@ class Config:
     def __init__(self):
         self.issuer_key = os.getenv("ISSUER_KEY", "")
         self.issuer_domain = os.getenv("ISSUER_DOMAIN", "")
+        self.issuer_admin_domain = os.getenv("ISSUER_ADMIN_DOMAIN", "")
         self.issuer_did = os.getenv("ISSUER_DID", "")
         self.client_cert: Optional[str] = os.getenv("CLIENT_CERT") or None
         self.client_key: Optional[str] = os.getenv("CLIENT_KEY") or None
@@ -59,6 +60,8 @@ def load_config(config: Config, config_file: Path):
         config.issuer_key = issuer.get("key", "")
     if not config.issuer_domain:
         config.issuer_domain = issuer.get("domain", "")
+    if not config.issuer_admin_domain:
+        config.issuer_admin_domain = issuer.get("admin_domain", "")
     if not config.issuer_did:
         config.issuer_did = issuer.get("did", "")
 
@@ -87,6 +90,8 @@ def load_env(config: Config):
                     config.issuer_key = val
                 elif key == "ISSUER_DOMAIN" and not config.issuer_domain:
                     config.issuer_domain = val
+                elif key == "ISSUER_ADMIN_DOMAIN" and not config.issuer_admin_domain:
+                    config.issuer_admin_domain = val
                 elif key == "ISSUER_DID" and not config.issuer_did:
                     config.issuer_did = val
                 elif key == "CLIENT_CERT" and not config.client_cert:
@@ -101,6 +106,7 @@ def save_config(config: Config, config_file: Path):
         "issuer": {
             "key": config.issuer_key,
             "domain": config.issuer_domain,
+            **({"admin_domain": config.issuer_admin_domain} if config.issuer_admin_domain else {}),
             "did": config.issuer_did,
         },
         "mtls": {
@@ -129,12 +135,29 @@ def make_ssl_context(config: Config) -> ssl.SSLContext:
 
 def do_request(req: request.Request, config: Config):
     ctx = make_ssl_context(config)
-    opener = request.build_opener(request.HTTPSHandler(context=ctx))
+    opener = request.build_opener(request.HTTPHandler(), request.HTTPSHandler(context=ctx))
     return opener.open(req)
 
 
-def api_request(config: Config, method, path, data=None, headers=None, expected_codes=(200, 201)):
-    url = f"https://{config.issuer_domain}{path}"
+def base_url(domain: str) -> str:
+    """domain may already include a scheme (as supplied by the Helm chart's
+    ISSUER_DOMAIN); only default to https when it doesn't (matching config.yaml's
+    documented "hostname without scheme" convention)."""
+    if domain.startswith("http://") or domain.startswith("https://"):
+        return domain
+    return f"https://{domain}"
+
+
+def admin_url(config: Config) -> str:
+    """The admin API (attestations/credentialdefinitions/holders) runs on a separate
+    web context/port from the identity API. In a real deployment an Ingress routes
+    both paths through the same public hostname; without one, ISSUER_ADMIN_DOMAIN
+    lets it be pointed at the admin port directly."""
+    return base_url(config.issuer_admin_domain or config.issuer_domain)
+
+
+def api_request(config: Config, method, path, data=None, headers=None, expected_codes=(200, 201), domain=None):
+    url = f"{domain or base_url(config.issuer_domain)}{path}"
 
     req_headers = {
         "Content-Type": "application/json",
@@ -212,7 +235,7 @@ def create_issuer(config: Config):
         "serviceEndpoints": [
             {
                 "type": "IssuerService",
-                "serviceEndpoint": f"https://{config.issuer_domain}/api/issuance/v1alpha/participants/{config.issuer_did_base64}",
+                "serviceEndpoint": f"{base_url(config.issuer_domain)}/api/issuance/v1alpha/participants/{config.issuer_did_base64}",
                 "id": "issuer-service-1"
             }
         ],
@@ -250,15 +273,15 @@ def create_issuer(config: Config):
     return True
 
 def query_attestations(config: Config):
-    status, data = api_request(config, "POST", f"/api/admin/v1alpha/participants/{config.issuer_did_base64}/attestations/query", data={"limit": 100, "offset": 0})
+    status, data = api_request(config, "POST", f"/api/admin/v1alpha/participants/{config.issuer_did_base64}/attestations/query", data={"limit": 100, "offset": 0}, domain=admin_url(config))
     return data if status == 200 else []
 
 def query_credentials(config: Config):
-    status, data = api_request(config, "POST", f"/api/admin/v1alpha/participants/{config.issuer_did_base64}/credentialdefinitions/query", data={"limit": 100, "offset": 0})
+    status, data = api_request(config, "POST", f"/api/admin/v1alpha/participants/{config.issuer_did_base64}/credentialdefinitions/query", data={"limit": 100, "offset": 0}, domain=admin_url(config))
     return data if status == 200 else []
 
 def query_holders(config: Config):
-    status, data = api_request(config, "POST", f"/api/admin/v1alpha/participants/{config.issuer_did_base64}/holders/query", data={"limit": 100, "offset": 0})
+    status, data = api_request(config, "POST", f"/api/admin/v1alpha/participants/{config.issuer_did_base64}/holders/query", data={"limit": 100, "offset": 0}, domain=admin_url(config))
     return data if status == 200 else []
 
 def normalize_resource(data, resource_type):
@@ -351,7 +374,7 @@ def process_definitions(config: Config, dir_path: Path, resource_type: str, exis
                     if config.sync:
                         if can_put:
                             print(f"Updating {resource_type} definition '{res_id}' via PUT...")
-                            status, response = api_request(config, "PUT", api_path, data=payload)
+                            status, response = api_request(config, "PUT", api_path, data=payload, domain=admin_url(config))
                             if status in (200, 204):
                                 print(f"{resource_type.capitalize()} definition '{res_id}' updated successfully.")
                             else:
@@ -364,10 +387,10 @@ def process_definitions(config: Config, dir_path: Path, resource_type: str, exis
                             encoded_id = base64.b64encode(res_id.encode()).decode() if ":" in res_id else res_id
                             delete_path = f"{api_path}/{encoded_id}"
 
-                            status, response = api_request(config, "DELETE", delete_path)
+                            status, response = api_request(config, "DELETE", delete_path, domain=admin_url(config))
                             if status in (200, 204):
                                 print(f"{resource_type.capitalize()} definition '{res_id}' deleted. Creating new version...")
-                                status, response = api_request(config, "POST", api_path, data=payload)
+                                status, response = api_request(config, "POST", api_path, data=payload, domain=admin_url(config))
                                 if status in (200, 201):
                                     print(f"{resource_type.capitalize()} definition '{res_id}' recreated successfully.")
                                 else:
@@ -384,7 +407,7 @@ def process_definitions(config: Config, dir_path: Path, resource_type: str, exis
 
             # If not existing: Create
             print(f"Creating {resource_type} definition '{res_id}' from {file.name}...")
-            status, response = api_request(config, "POST", api_path, data=payload)
+            status, response = api_request(config, "POST", api_path, data=payload, domain=admin_url(config))
 
             if status in (200, 201):
                  print(f"{resource_type.capitalize()} definition '{res_id}' created successfully.")

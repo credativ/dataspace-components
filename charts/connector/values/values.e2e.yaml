@@ -1,0 +1,12 @@
+# Minimal seed definitions exercised by `make e2e` (see docs/local-testing.md).
+# Hostname/port/tls routing overrides for the local kind cluster are passed as
+# --set flags by the Makefile, not here, since they embed the namespace variable.
+participantSeeder:
+  definitions:
+    requests:
+      - holderPid: "e2e-membership-request"
+        issuerDid: "${ISSUER_DID}"
+        credentials:
+          - format: "VC1_0_JWT"
+            type: "MembershipCredential"
+            id: "e2e-membership-credential-def"
