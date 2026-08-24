@@ -35,6 +35,7 @@ class Config:
         self.client_cert: Optional[str] = os.getenv("CLIENT_CERT") or None
         self.client_key: Optional[str] = os.getenv("CLIENT_KEY") or None
         self.client_key_password: Optional[str] = os.getenv("CLIENT_KEY_PASSWORD") or None
+        self.ca_cert_pem: Optional[str] = os.getenv("ISSUER_SEEDER_CA_CERT_PEM") or None
         self.verbose = False
         self.debug = False
         self.check_only = False
@@ -100,6 +101,8 @@ def load_env(config: Config):
                     config.client_key = val
                 elif key == "CLIENT_KEY_PASSWORD" and not config.client_key_password:
                     config.client_key_password = val
+                elif key == "ISSUER_SEEDER_CA_CERT_PEM" and not config.ca_cert_pem:
+                    config.ca_cert_pem = val
 
 def save_config(config: Config, config_file: Path):
     data = {
@@ -124,6 +127,8 @@ def save_config(config: Config, config_file: Path):
 
 def make_ssl_context(config: Config) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
+    if config.ca_cert_pem:
+        ctx.load_verify_locations(cadata=config.ca_cert_pem)
     if config.client_cert and config.client_key:
         ctx.load_cert_chain(
             certfile=config.client_cert,

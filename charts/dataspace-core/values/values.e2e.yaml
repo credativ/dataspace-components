@@ -4,9 +4,16 @@
 issuerSeeder:
   definitions:
     participants:
-      - did: "did:web:participant-a.e2e.local"
-        holderId: "did:web:participant-a.e2e.local"
+      - did: "did:web:participant-a.example.com"
+        holderId: "did:web:participant-a.example.com"
         name: "e2e participant-a"
+      # Registered unconditionally (harmless for plain e2e/e2e-vc, which never
+      # deploys a second connector) so `make e2e-vc-transfer` can issue this
+      # holder a MembershipCredential too - required for the HolderIdentifier
+      # policy checks in the asset-exchange test (see docs/edc-policies.md).
+      - did: "did:web:participant-b.example.com"
+        holderId: "did:web:participant-b.example.com"
+        name: "e2e participant-b"
     attestations:
       - id: "e2e-membership-attestation"
         attestationType: "demo"
@@ -18,7 +25,14 @@ issuerSeeder:
           - "e2e-membership-attestation"
         jsonSchema: "{}"
         jsonSchemaUrl: ""
-        mappings: []
+        # The "demo" attestation source (DemoAttestationSource.java) always
+        # returns participant.name/onboarding.signedDocuments - at least one
+        # mapping into credentialSubject is required, or issuance fails with
+        # "Missing credentialSubject in claims" (IssuanceProcessManagerImpl).
+        mappings:
+          - input: "participant.name"
+            output: "credentialSubject.participant_name"
+            required: true
         rules: []
         format: "VC1_0_JWT"
         validity: 31536000

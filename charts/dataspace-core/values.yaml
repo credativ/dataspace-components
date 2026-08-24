@@ -266,6 +266,12 @@ issuerSeeder:
   # bypassing Ingress (e.g. hitting the Service directly in a local test cluster).
   adminDomain: ""
 
+  # PEM content of an additional CA certificate the seeder script should trust,
+  # on top of its normal system CA bundle (added via ssl.load_verify_locations,
+  # not a replacement). Only needed when ISSUER_DOMAIN/ISSUER_ADMIN_DOMAIN point
+  # at a self-signed-cert endpoint (e.g. a local test cluster's own Ingress).
+  trustedCaCertPem: ""
+
   # Set to true to run the seeder script once after install/upgrade via a Helm hook Job
   autoSeed:
     enabled: false

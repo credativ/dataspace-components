@@ -18,10 +18,13 @@ SHELL := /bin/bash
 #     directly. Docker is unavoidably a host dependency for kind anyway.
 #
 # IMPORTANT: `make e2e` only verifies "Layer 2" in-cluster health (pods come
-# up, `helm test` liveness probes pass). It does NOT exercise the real
-# dataspace business flow (catalog -> negotiation -> transfer) -- that needs
-# a real external BaSyx installation (Keycloak, AAS Environment/Registry/
-# Discovery) per docs/quick-start.md, which is out of scope to automate here.
+# up, `helm test` liveness probes pass) -- no VC issuance, no catalog/
+# negotiation/transfer (see `make e2e-vc` / `make e2e-vc-transfer` for
+# those). Even e2e-vc-transfer's transfer test stays short of the real
+# dataspace business flow: it uses a synthetic in-cluster asset, not one
+# backed by a real external BaSyx installation (Keycloak, AAS Environment/
+# Registry/Discovery) per docs/quick-start.md -- that combination is out of
+# scope to automate here.
 
 IMAGE_TAG      ?= local
 IMG_PREFIX     := ghcr.io/credativ/dataspace-components
@@ -33,15 +36,80 @@ HELM_TIMEOUT   ?= 5m
 # set AUTO_SEED=false to disable it (e.g. `make e2e AUTO_SEED=false`).
 AUTO_SEED      ?= true
 
+# Helm release name of the `charts/connector` install for the primary e2e
+# participant ("participant-a"). Parameterized (not just hardcoded "edc")
+# so verify-vc-issuance/deploy-connector-b etc. can derive the same
+# chart-fullname-based Service/Secret names for a second participant.
+EDC_RELEASE      ?= edc
+
 # In-cluster Service DNS + port for the seeder Jobs to reach the identity/admin
 # APIs directly, bypassing Ingress (none is deployed by this Makefile). Ports
 # come from each chart's Service definition (identity-hub: identity=7081;
-# issuerservice: identity=10015, issueradmin=10013).
-IDENTITY_HUB_SVC := edc-edc-connector-identity-hub.$(EDC_NAMESPACE).svc.cluster.local:7081
+# management=19193; issuerservice: identity=10015, issueradmin=10013).
+IDENTITY_HUB_SVC := $(EDC_RELEASE)-edc-connector-identity-hub.$(EDC_NAMESPACE).svc.cluster.local:7081
+EDC_MGMT_SVC     := $(EDC_RELEASE)-edc-connector.$(EDC_NAMESPACE).svc.cluster.local:19193
 ISSUER_SVC       := dataspace-core.$(CORE_NAMESPACE).svc.cluster.local:10015
 ISSUER_ADMIN_SVC := dataspace-core.$(CORE_NAMESPACE).svc.cluster.local:10013
-E2E_PARTICIPANT_DID := did:web:participant-a.e2e.local
-E2E_ISSUER_DID       := did:web:dataspace-core.example.com:issuer
+CORE_HOSTNAME        := dataspace-core.example.com
+EDC_HOSTNAME         := participant-a.example.com
+E2E_PARTICIPANT_DID := did:web:$(EDC_HOSTNAME)
+E2E_ISSUER_DID       := did:web:$(CORE_HOSTNAME):issuer
+
+# `make e2e-vc-transfer` only: a second participant ("participant-b") so an
+# asset can actually be exchanged between two independently-identified
+# connectors (see docs/local-testing.md). Namespace/release/hostname mirror
+# participant-a's own naming, suffixed "-b" / "b.".
+EDC_NAMESPACE_B  ?= participant-b
+EDC_RELEASE_B    ?= edc-b
+EDC_HOSTNAME_B         := participant-b.example.com
+E2E_PARTICIPANT_DID_B := did:web:$(EDC_HOSTNAME_B)
+IDENTITY_HUB_SVC_B := $(EDC_RELEASE_B)-edc-connector-identity-hub.$(EDC_NAMESPACE_B).svc.cluster.local:7081
+EDC_MGMT_SVC_B     := $(EDC_RELEASE_B)-edc-connector.$(EDC_NAMESPACE_B).svc.cluster.local:19193
+ASSET_SOURCE_SVC   := e2e-asset-source.$(EDC_NAMESPACE).svc.cluster.local
+
+# `make e2e-vc` only: real Ingress+TLS+DNS so EDC's did:web resolution
+# actually works between the Issuer Service and Identity Hub, so a
+# Verifiable Credential can actually be issued (not just requested). See
+# docs/local-testing.md. INGRESS_MODE is switched to "public" only inside
+# e2e-vc's own recipe (via recursive `$(MAKE) ... INGRESS_MODE=public`) -
+# plain `make e2e` never needs to know this exists.
+INGRESS_MODE     ?= bypass
+CERT_DIR         := .e2e-certs
+TLS_SECRET_NAME  := e2e-vc-tls
+VC_POLL_TIMEOUT  ?= 180
+VC_POLL_INTERVAL ?= 5
+VERIFY_ISSUANCE  ?= true
+
+ifeq ($(INGRESS_MODE),public)
+# NOTE: the "\\." (not "\.") before "pem" is required so the shell passes a
+# literal backslash-dot through to helm's --set-file parser. helm's strvals
+# parser treats an unescaped "." as a nested-map separator; with only a
+# single backslash, the shell consumes it before helm ever sees it, so helm
+# silently builds customCaCertificates.e2e-ca.pem as a NESTED map instead of
+# a flat key "e2e-ca.pem" - the cert content then lands in the rendered
+# Secret as the string "map[pem:<content>]", which keytool-generator.sh
+# can't parse, so the CA never gets imported into the JVM truststore. This
+# broke did:web resolution with a PKIX path building error even though the
+# customCaCertificates plumbing itself is otherwise correct end-to-end.
+CORE_INGRESS_SET := --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set-file issuerservice.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file issuerSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem
+# global.customCaCertificates (not identityHub.customCaCertificates) so the
+# EDC connector pod itself also trusts the CA, not just its Identity Hub -
+# each per-component *.customCaCertificates falls back to this global map
+# when left unset (see charts/connector/values.yaml's own doc comment on
+# `global.customCaCertificates`). Needed for `make e2e-vc-transfer`: unlike
+# plain e2e-vc (only Identity Hub <-> Issuer Service talk did:web/HTTPS), a
+# real DSP negotiation has the CONNECTOR itself dial the counterparty's
+# protocol endpoint and its Identity Hub directly. ingress.hostname is set
+# explicitly too - it otherwise defaults to the unrelated "connector.example
+# .com" (never a problem for e2e-vc, which never exercises the connector's
+# own /protocol or /management Ingress paths).
+EDC_INGRESS_SET  := --set ingress.enabled=true --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set ingress.hostname=$(EDC_HOSTNAME) --set identityHub.ingress.hostname=$(EDC_HOSTNAME) --set identityHub.ingress.tls=true --set-file global.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file participantSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem --set edc.trustedIssuers=$(E2E_ISSUER_DID)
+EDC_INGRESS_SET_B := --set ingress.enabled=true --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set ingress.hostname=$(EDC_HOSTNAME_B) --set identityHub.ingress.hostname=$(EDC_HOSTNAME_B) --set identityHub.ingress.tls=true --set-file global.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file participantSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem --set edc.trustedIssuers=$(E2E_ISSUER_DID)
+else
+CORE_INGRESS_SET := --set ingress.tls=false --set issuerSeeder.ingress.enabled=false --set issuerSeeder.ingress.hostname=$(ISSUER_SVC) --set issuerSeeder.adminDomain=http://$(ISSUER_ADMIN_SVC)
+EDC_INGRESS_SET  := --set identityHub.ingress.hostname=$(IDENTITY_HUB_SVC) --set identityHub.ingress.tls=false --set ingress.enabled=false
+EDC_INGRESS_SET_B := --set identityHub.ingress.hostname=$(IDENTITY_HUB_SVC_B) --set identityHub.ingress.tls=false --set ingress.enabled=false
+endif
 
 GRADLE_IMAGE := eclipse-temurin:17
 NODE_IMAGE   := node:24.10.0-trixie-slim
@@ -63,12 +131,18 @@ help:
 	@echo "  charts-lint    Lint + unittest the Helm charts (ct, helm-unittest, required-values)"
 	@echo "  e2e            Spin up a local kind cluster, deploy dataspace-core + connector charts with"
 	@echo "                 the freshly-built local images, run 'helm test' (Layer 2 health checks only)"
+	@echo "  e2e-vc         Like e2e, but with a real Ingress+TLS+DNS setup so a Verifiable"
+	@echo "                 Credential can actually be ISSUED, not just requested (heavier, opt-in)"
+	@echo "  e2e-vc-transfer  Like e2e-vc, plus a second participant (participant-b) and a real"
+	@echo "                 catalog->negotiation->transfer test under open/DID-gated policies"
 	@echo "  e2e-clean      Tear down the local kind cluster"
 	@echo "  all/test-all   build images charts-lint e2e"
 	@echo ""
 	@echo "Vars (override with make VAR=value ...):"
 	@echo "  IMAGE_TAG=$(IMAGE_TAG) KIND_CLUSTER=$(KIND_CLUSTER) CORE_NAMESPACE=$(CORE_NAMESPACE)"
 	@echo "  EDC_NAMESPACE=$(EDC_NAMESPACE) HELM_TIMEOUT=$(HELM_TIMEOUT) AUTO_SEED=$(AUTO_SEED)"
+	@echo "  VERIFY_ISSUANCE=$(VERIFY_ISSUANCE) (e2e-vc/e2e-vc-transfer, set false to skip the poll while iterating)"
+	@echo "  EDC_NAMESPACE_B=$(EDC_NAMESPACE_B) (e2e-vc-transfer only, participant-b's namespace)"
 	@echo ""
 	@echo "NOTE: 'make e2e' only verifies pods come up healthy (Layer 2 liveness checks)."
 	@echo "It does NOT exercise the real business flow, which needs an external BaSyx + Keycloak."
@@ -211,7 +285,8 @@ charts-unittest: charts-deps
 #
 
 .PHONY: e2e e2e-clean kind-cluster kind-load cluster-prereqs cnpg-operator \
-        mongo-operator deploy-core deploy-connector helm-test-core helm-test-connector
+        mongo-operator deploy-core deploy-connector helm-test-core helm-test-connector \
+        deploy-connector-b helm-test-connector-b
 
 e2e: check-tools images kind-cluster kind-load cluster-prereqs charts-deps \
      deploy-core deploy-connector helm-test-core helm-test-connector
@@ -276,14 +351,11 @@ deploy-core: charts-deps cluster-prereqs
 		--set image.tag=$(IMAGE_TAG) \
 		--set issuerSeeder.image.tag=$(IMAGE_TAG) \
 		--set issuerSeeder.autoSeed.enabled=$(AUTO_SEED) \
-		--set ingress.tls=false \
-		--set issuerSeeder.ingress.enabled=false \
-		--set issuerSeeder.ingress.hostname=$(ISSUER_SVC) \
-		--set issuerSeeder.adminDomain=http://$(ISSUER_ADMIN_SVC) \
+		$(CORE_INGRESS_SET) \
 		--wait --timeout $(HELM_TIMEOUT)
 
 deploy-connector: charts-deps cluster-prereqs deploy-core
-	helm upgrade --install edc charts/connector \
+	helm upgrade --install $(EDC_RELEASE) charts/connector \
 		--namespace $(EDC_NAMESPACE) --create-namespace \
 		-f charts/connector/values/values.e2e.yaml \
 		--set image.tag=$(IMAGE_TAG) \
@@ -296,16 +368,385 @@ deploy-connector: charts-deps cluster-prereqs deploy-core
 		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \
 		--set edc.participent_id=$(E2E_PARTICIPANT_DID) \
 		--set participantSeeder.issuerDID=$(E2E_ISSUER_DID) \
-		--set identityHub.ingress.hostname=$(IDENTITY_HUB_SVC) \
-		--set identityHub.ingress.tls=false \
-		--set ingress.enabled=false \
+		$(EDC_INGRESS_SET) \
 		--wait --timeout $(HELM_TIMEOUT)
 
 helm-test-core: deploy-core
 	helm test dataspace-core -n $(CORE_NAMESPACE) --logs --timeout $(HELM_TIMEOUT)
 
 helm-test-connector: deploy-connector
-	helm test edc -n $(EDC_NAMESPACE) --logs --timeout $(HELM_TIMEOUT)
+	helm test $(EDC_RELEASE) -n $(EDC_NAMESPACE) --logs --timeout $(HELM_TIMEOUT)
+
+# `make e2e-vc-transfer` only: participant-b, deployed the same way as
+# participant-a above but into its own release/namespace/hostname. No
+# edcSystem/dashboard/MongoDB (edcSystem.enabled=false) - not needed for the
+# asset-exchange test and the single-node kind cluster is already tight on
+# CPU with two full connector+identity-hub+vault stacks running (see the
+# "Resource note" in docs/local-testing.md).
+deploy-connector-b: charts-deps cluster-prereqs deploy-core
+	helm upgrade --install $(EDC_RELEASE_B) charts/connector \
+		--namespace $(EDC_NAMESPACE_B) --create-namespace \
+		-f charts/connector/values/values.e2e.yaml \
+		--set image.tag=$(IMAGE_TAG) \
+		--set identityHub.image.tag=$(IMAGE_TAG) \
+		--set edcSystem.enabled=false \
+		--set participantSeeder.enabled=true \
+		--set participantSeeder.image.tag=$(IMAGE_TAG) \
+		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \
+		--set edc.participent_id=$(E2E_PARTICIPANT_DID_B) \
+		--set participantSeeder.issuerDID=$(E2E_ISSUER_DID) \
+		$(EDC_INGRESS_SET_B) \
+		--wait --timeout $(HELM_TIMEOUT)
+
+helm-test-connector-b: deploy-connector-b
+	helm test $(EDC_RELEASE_B) -n $(EDC_NAMESPACE_B) --logs --timeout $(HELM_TIMEOUT)
+
+#
+# e2e-vc - real Ingress+TLS+DNS so did:web resolution works between the
+# Issuer Service and Identity Hub, and a Verifiable Credential can actually
+# be ISSUED, not just requested. Meaningfully heavier/more fragile than
+# `e2e` (a cluster-wide CoreDNS patch, a real ingress-nginx install, a
+# generated self-signed CA) - kept as a separate opt-in target on purpose,
+# never folded into plain `make e2e`. Assumes a FRESH cluster: the JDK's
+# small DNS negative-cache means a pod that already failed to resolve the
+# fake hostnames before patch-coredns ran can keep failing until restarted.
+#
+
+.PHONY: e2e-vc e2e-vc-certs e2e-vc-certs-b ingress-nginx patch-coredns verify-vc-issuance
+
+e2e-vc: check-tools images kind-cluster kind-load cluster-prereqs charts-deps \
+        e2e-vc-certs ingress-nginx patch-coredns
+	# deploy-core/deploy-connector/helm-test-core/helm-test-connector are all
+	# .PHONY, so they MUST run as goals of a single recursive make invocation
+	# here, not as separate $(MAKE) calls - each of those .PHONY targets is
+	# also a *prerequisite* of another (helm-test-core depends on deploy-core,
+	# deploy-connector depends on deploy-core), and .PHONY "already built"
+	# tracking does not persist across separate make processes. A second,
+	# separate `$(MAKE) helm-test-core INGRESS_MODE=public` call would see
+	# deploy-core as "not yet built" in ITS OWN process and re-run it - with
+	# whatever INGRESS_MODE that particular call happened to be given,
+	# silently redeploying and undoing the public-mode install just made.
+	$(MAKE) INGRESS_MODE=public deploy-core deploy-connector helm-test-core helm-test-connector
+	@if [ "$(VERIFY_ISSUANCE)" != "false" ]; then $(MAKE) verify-vc-issuance; fi
+	@echo ""
+	@echo "e2e-vc OK on kind cluster '$(KIND_CLUSTER)'."
+
+# One self-signed CA + one leaf cert (SAN covers all three fake hostnames,
+# including EDC_HOSTNAME_B - unconditionally, even for plain `make e2e-vc`,
+# since an unused extra SAN name is inert and this keeps one shared cert
+# valid for `make e2e-vc-transfer` too without regenerating it). The CA
+# key never leaves $(CERT_DIR); only the CA cert is later injected into each
+# chart's customCaCertificates (JVM trust store) and the seeders' own CA
+# trust. Re-run is idempotent: the CA is kept if it already exists, only the
+# (cheap, short-lived) leaf cert is regenerated.
+e2e-vc-certs: kind-cluster
+	@mkdir -p $(CERT_DIR)
+	@if [ ! -f $(CERT_DIR)/ca.pem ]; then \
+		openssl genrsa -out $(CERT_DIR)/ca.key 4096; \
+		openssl req -x509 -new -nodes -key $(CERT_DIR)/ca.key -sha256 -days 3650 \
+			-subj "/CN=dataspace-components-e2e-vc-ca" -out $(CERT_DIR)/ca.pem; \
+	fi
+	@printf '%s\n' \
+		"[req]" "distinguished_name=req_distinguished_name" "req_extensions=v3_req" "prompt=no" \
+		"[req_distinguished_name]" "CN=$(CORE_HOSTNAME)" \
+		"[v3_req]" "subjectAltName=@alt_names" \
+		"[alt_names]" "DNS.1=$(CORE_HOSTNAME)" "DNS.2=$(EDC_HOSTNAME)" "DNS.3=$(EDC_HOSTNAME_B)" \
+		> $(CERT_DIR)/leaf.cnf
+	openssl genrsa -out $(CERT_DIR)/leaf.key 2048
+	openssl req -new -key $(CERT_DIR)/leaf.key -out $(CERT_DIR)/leaf.csr -config $(CERT_DIR)/leaf.cnf
+	openssl x509 -req -in $(CERT_DIR)/leaf.csr -CA $(CERT_DIR)/ca.pem -CAkey $(CERT_DIR)/ca.key \
+		-CAcreateserial -out $(CERT_DIR)/leaf.pem -days 825 -sha256 \
+		-extensions v3_req -extfile $(CERT_DIR)/leaf.cnf
+	cat $(CERT_DIR)/leaf.pem $(CERT_DIR)/ca.pem > $(CERT_DIR)/leaf-fullchain.pem
+	kubectl create namespace $(CORE_NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+	kubectl create namespace $(EDC_NAMESPACE)  --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(CORE_NAMESPACE) create secret tls $(TLS_SECRET_NAME) \
+		--cert=$(CERT_DIR)/leaf-fullchain.pem --key=$(CERT_DIR)/leaf.key --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(EDC_NAMESPACE) create secret tls $(TLS_SECRET_NAME) \
+		--cert=$(CERT_DIR)/leaf-fullchain.pem --key=$(CERT_DIR)/leaf.key --dry-run=client -o yaml | kubectl apply -f -
+
+# `make e2e-vc-transfer` only: participant-b's namespace + the same TLS
+# secret (the leaf cert generated above already covers EDC_HOSTNAME_B's SAN
+# unconditionally, so no cert regeneration is needed here).
+e2e-vc-certs-b: e2e-vc-certs
+	kubectl create namespace $(EDC_NAMESPACE_B) --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(EDC_NAMESPACE_B) create secret tls $(TLS_SECRET_NAME) \
+		--cert=$(CERT_DIR)/leaf-fullchain.pem --key=$(CERT_DIR)/leaf.key --dry-run=client -o yaml | kubectl apply -f -
+
+# ClusterIP only - no kind extraPortMappings needed, since only in-cluster
+# pods (Identity Hub <-> Issuer Service) need to reach it, not the host.
+# Admission webhook disabled: sidesteps a well-known kind-specific
+# webhook-cert race, at zero cost for a ClusterIP-only install.
+# allow-snippet-annotations + annotations-risk-level=Critical: kept as
+# defensive hardening even though no annotation in this repo's own values
+# currently needs it (the example values used to ship an
+# nginx.ingress.kubernetes.io/configuration-snippet, removed - see
+# charts/README.md's "Ingress controller requirements"). Modern ingress-nginx
+# classifies configuration-snippet/server-snippet as "Critical" risk and
+# rejects it by default - and, critically, does NOT just drop the one
+# annotation, it silently generates an INCOMPLETE config for the WHOLE
+# Ingress object (most paths missing), with only an easy-to-miss "contains
+# risky annotation" line in the controller's own logs. Whoever adds such an
+# annotation to this chart again will hit the exact same silent-partial-
+# config bug without this - allow-snippet-annotations=true alone is NOT
+# enough on its own in current ingress-nginx, annotations-risk-level must
+# also be raised.
+ingress-nginx: kind-cluster
+	helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx >/dev/null 2>&1 || true
+	helm repo update ingress-nginx
+	helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
+		--namespace ingress-nginx --create-namespace \
+		--set controller.service.type=ClusterIP \
+		--set controller.ingressClassResource.name=nginx \
+		--set controller.ingressClassResource.default=true \
+		--set controller.admissionWebhooks.enabled=false \
+		--set controller.config.allow-snippet-annotations="true" \
+		--set controller.config.annotations-risk-level="Critical" \
+		--wait --timeout $(HELM_TIMEOUT)
+
+# Must complete before the first dataspace-core/edc pod ever starts (see
+# header comment on JDK DNS negative-caching). Idempotent: re-applying with
+# a changed ClusterIP (e.g. after ingress-nginx was reinstalled) replaces
+# the previous patch cleanly via the BEGIN/END marker block.
+patch-coredns: ingress-nginx
+	@ip=$$(kubectl -n ingress-nginx get svc ingress-nginx-controller -o jsonpath='{.spec.clusterIP}'); \
+	echo "ingress-nginx ClusterIP: $$ip"; \
+	current=$$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'); \
+	clean=$$(printf '%s\n' "$$current" | awk '/# BEGIN e2e-vc-hosts/{skip=1} /# END e2e-vc-hosts/{skip=0; next} !skip'); \
+	echo "$$clean" | grep -q '^[[:space:]]*ready[[:space:]]*$$' || \
+		{ echo "ERROR: coredns Corefile has no 'ready' anchor line - inspect manually"; exit 1; }; \
+	patched=$$(printf '%s\n' "$$clean" | awk -v ip="$$ip" -v h1="$(CORE_HOSTNAME)" -v h2="$(EDC_HOSTNAME)" -v h3="$(EDC_HOSTNAME_B)" '\
+		/^[[:space:]]*ready[[:space:]]*$$/ { print; \
+			print "    # BEGIN e2e-vc-hosts"; print "    hosts {"; \
+			print "        " ip " " h1 " " h2 " " h3; print "        fallthrough"; \
+			print "    }"; print "    # END e2e-vc-hosts"; next } \
+		{ print }'); \
+	printf '%s\n' "$$patched" > $(CERT_DIR)/Corefile.patched
+	kubectl -n kube-system create configmap coredns \
+		--from-file=Corefile=$(CERT_DIR)/Corefile.patched --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n kube-system rollout restart deployment coredns
+	kubectl -n kube-system rollout status deployment coredns --timeout=60s
+
+# Which participant to check - overridden by `make e2e-vc-transfer` to reuse
+# this same target for participant-b (`$(MAKE) verify-vc-issuance
+# VC_CHECK_NAMESPACE=... VC_CHECK_DID=... VC_CHECK_SVC=... VC_CHECK_SECRET=...`).
+# A leaf target with no other .PHONY targets depending on it, so - unlike
+# deploy-core/deploy-connector - calling it via a separate recursive $(MAKE)
+# invocation per participant is safe (see the e2e-vc header comment on why
+# that pattern is otherwise dangerous).
+VC_CHECK_NAMESPACE ?= $(EDC_NAMESPACE)
+VC_CHECK_DID       ?= $(E2E_PARTICIPANT_DID)
+VC_CHECK_SVC       ?= $(IDENTITY_HUB_SVC)
+VC_CHECK_SECRET    ?= $(EDC_RELEASE)-edc-connector-participant-seeder-config
+
+# The real pass/fail signal: polls the Identity Hub directly (in-cluster
+# Service DNS + plain HTTP, deliberately bypassing the new public Ingress -
+# this checks whether EDC's internal issuance state machine finished, not
+# whether the Ingress path also works) until the MembershipCredential
+# actually appears, instead of trusting that the seeder Job merely exited 0.
+verify-vc-issuance:
+	@did_b64=$$(printf '%s' "$(VC_CHECK_DID)" | base64 | tr -d '\n'); \
+	api_key=$$(kubectl -n $(VC_CHECK_NAMESPACE) get secret $(VC_CHECK_SECRET) \
+		-o jsonpath='{.data.PARTICIPANT_KEY}' | base64 -d); \
+	kubectl run e2e-vc-check -n $(VC_CHECK_NAMESPACE) --image=curlimages/curl:latest --restart=Never \
+		--command -- sleep $(VC_POLL_TIMEOUT) >/dev/null; \
+	kubectl wait --for=condition=Ready pod/e2e-vc-check -n $(VC_CHECK_NAMESPACE) --timeout=60s; \
+	elapsed=0; ok=false; \
+	while [ $$elapsed -lt $(VC_POLL_TIMEOUT) ]; do \
+		body=$$(kubectl exec -n $(VC_CHECK_NAMESPACE) e2e-vc-check -- curl -sS \
+			-H "x-api-key: $$api_key" \
+			"http://$(VC_CHECK_SVC)/api/identity/v1alpha/participants/$$did_b64/credentials" 2>/dev/null || echo '[]'); \
+		echo "  [$${elapsed}s] $$body"; \
+		case "$$body" in *MembershipCredential*) ok=true; break ;; esac; \
+		sleep $(VC_POLL_INTERVAL); elapsed=$$((elapsed+$(VC_POLL_INTERVAL))); \
+	done; \
+	kubectl delete pod e2e-vc-check -n $(VC_CHECK_NAMESPACE) --ignore-not-found --wait=false; \
+	if [ "$$ok" != "true" ]; then echo "TIMEOUT: no MembershipCredential after $(VC_POLL_TIMEOUT)s for $(VC_CHECK_DID)"; exit 1; fi; \
+	echo "VC issuance verified for $(VC_CHECK_DID)"
+
+#
+# e2e-vc-transfer - adds participant-b on top of e2e-vc's core+participant-a,
+# then drives a REAL DSP catalog -> negotiation -> transfer flow between them
+# against a synthetic in-cluster HttpData asset, under three ODRL policies:
+# open access, DID-gated (participant-b's real DID - expect success), and
+# DID-gated against a DID participant-b does NOT hold (expect the negotiation
+# to be explicitly rejected, not just silently absent from the catalog).
+# JSON request shapes below were extracted directly from the pinned EDC
+# 0.14.1 management-api jars' embedded @Schema examples (CatalogRequestSchema
+# / ContractRequestSchema / TransferRequestSchema / DataAddressSchema), not
+# guessed - none of this is documented anywhere else in this repo. See
+# docs/local-testing.md and docs/edc-policies.md (HolderIdentifier).
+#
+
+.PHONY: e2e-vc-transfer provision-assets verify-asset-exchange
+
+ASSET_TRANSFER_TIMEOUT  ?= 90
+ASSET_TRANSFER_INTERVAL ?= 3
+# A syntactically valid but otherwise made-up DID: nothing needs to resolve
+# it - the HolderIdentifier check only ever compares it against the string
+# claim inside participant-b's own presented MembershipCredential, which can
+# never equal this value. Proves the gate actually filters, not just exists.
+WRONG_DID := did:web:not-a-real-participant.example.com
+
+e2e-vc-transfer: check-tools images kind-cluster kind-load cluster-prereqs charts-deps \
+        e2e-vc-certs-b ingress-nginx patch-coredns
+	# Same single-recursive-$(MAKE)-call requirement as e2e-vc's own recipe
+	# (see the .PHONY re-triggering comment there) - now bundling participant
+	# -b's deploy/test targets into the very same call too.
+	$(MAKE) INGRESS_MODE=public deploy-core deploy-connector deploy-connector-b \
+		helm-test-core helm-test-connector helm-test-connector-b
+	@if [ "$(VERIFY_ISSUANCE)" != "false" ]; then \
+		$(MAKE) verify-vc-issuance; \
+		$(MAKE) verify-vc-issuance VC_CHECK_NAMESPACE=$(EDC_NAMESPACE_B) VC_CHECK_DID=$(E2E_PARTICIPANT_DID_B) \
+			VC_CHECK_SVC=$(IDENTITY_HUB_SVC_B) VC_CHECK_SECRET=$(EDC_RELEASE_B)-edc-connector-participant-seeder-config; \
+	fi
+	$(MAKE) provision-assets
+	$(MAKE) verify-asset-exchange
+	@echo ""
+	@echo "e2e-vc-transfer OK on kind cluster '$(KIND_CLUSTER)'."
+
+# A minimal static HTTP data source "owned" by participant-a, standing in
+# for a real backend (BaSyx AAS, a database, ...) - plain imperative kubectl
+# resources, not part of any chart, matching the same unmanaged-one-off
+# style as verify-vc-issuance's own debug pods. Also creates a shared
+# curl+jq debug pod (jq: parses catalog/negotiation/transfer JSON responses;
+# not preinstalled in curlimages/curl) reused by verify-asset-exchange.
+provision-assets:
+	kubectl -n $(EDC_NAMESPACE) create configmap e2e-asset-data \
+		--from-literal=data.json='{"message":"hello from e2e-asset-1"}' \
+		--dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(EDC_NAMESPACE) get pod e2e-asset-source >/dev/null 2>&1 || \
+		kubectl -n $(EDC_NAMESPACE) run e2e-asset-source --image=nginx:alpine --restart=Never \
+			--overrides='{"apiVersion":"v1","spec":{"containers":[{"name":"e2e-asset-source","image":"nginx:alpine","volumeMounts":[{"name":"data","mountPath":"/usr/share/nginx/html"}]}],"volumes":[{"name":"data","configMap":{"name":"e2e-asset-data"}}]}}'
+	kubectl -n $(EDC_NAMESPACE) wait --for=condition=Ready pod/e2e-asset-source --timeout=60s
+	kubectl -n $(EDC_NAMESPACE) get svc e2e-asset-source >/dev/null 2>&1 || \
+		kubectl -n $(EDC_NAMESPACE) expose pod e2e-asset-source --port=80 --name=e2e-asset-source
+	kubectl -n $(EDC_NAMESPACE) get pod e2e-transfer-debug >/dev/null 2>&1 || \
+		kubectl -n $(EDC_NAMESPACE) run e2e-transfer-debug --image=alpine:3.20 --restart=Never \
+			--command -- sh -c "apk add --no-cache curl jq >/tmp/apk.log 2>&1; sleep 3600"
+	kubectl -n $(EDC_NAMESPACE) wait --for=condition=Ready pod/e2e-transfer-debug --timeout=60s
+	# Pod "Ready" only means the container's process started, not that the
+	# apk install running inside it has finished - poll for the actual
+	# binaries instead of guessing a fixed sleep.
+	@elapsed=0; \
+	until kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- sh -c "command -v curl && command -v jq" >/dev/null 2>&1; do \
+		elapsed=$$((elapsed+2)); \
+		if [ $$elapsed -ge 60 ]; then \
+			echo "ERROR: curl/jq not available in e2e-transfer-debug after 60s - apk log:"; \
+			kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- cat /tmp/apk.log 2>&1; \
+			exit 1; \
+		fi; \
+		sleep 2; \
+	done
+	# The final data-fetch step in verify-asset-exchange calls the PUBLIC
+	# Ingress endpoint (https://$(EDC_HOSTNAME)/public) directly, unlike every
+	# other call here which stays on internal Service DNS - it needs the CA
+	# too.
+	kubectl cp $(CERT_DIR)/ca.pem $(EDC_NAMESPACE)/e2e-transfer-debug:/tmp/ca.pem
+	@mgmt=http://$(EDC_MGMT_SVC)/management; \
+	dbg() { kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
+	post() { \
+		path="$$1"; body="$$2"; \
+		code=$$(dbg curl -sS -o /dev/null -w '%{http_code}' -X POST "$$mgmt/v3/$$path" \
+			-H "x-api-key: changeit" -H "Content-Type: application/json" -d "$$body"); \
+		echo "  POST /v3/$$path -> $$code"; \
+		case "$$code" in 200|201|204|409) ;; *) \
+			echo "FAILED provisioning /v3/$$path - response body:"; \
+			dbg curl -sS -X POST "$$mgmt/v3/$$path" -H "x-api-key: changeit" -H "Content-Type: application/json" -d "$$body"; \
+			exit 1 ;; \
+		esac; \
+	}; \
+	post assets \
+		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"e2e-asset-1","@type":"Asset","properties":{"name":"e2e test asset"},"dataAddress":{"@type":"DataAddress","type":"HttpData","baseUrl":"http://$(ASSET_SOURCE_SVC)/data.json"}}'; \
+	post policydefinitions \
+		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@type":"PolicyDefinition","@id":"e2e-policy-open","policy":{"@type":"Set","permission":[{"action":"use"}]}}'; \
+	post policydefinitions \
+		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@type":"PolicyDefinition","@id":"e2e-policy-did-b","policy":{"@type":"Set","permission":[{"action":"use","constraint":{"leftOperand":"HolderIdentifier","operator":"eq","rightOperand":"$(E2E_PARTICIPANT_DID_B)"}}]}}'; \
+	post policydefinitions \
+		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@type":"PolicyDefinition","@id":"e2e-policy-did-wrong","policy":{"@type":"Set","permission":[{"action":"use","constraint":{"leftOperand":"HolderIdentifier","operator":"eq","rightOperand":"$(WRONG_DID)"}}]}}'; \
+	post contractdefinitions \
+		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"e2e-cd-open","@type":"ContractDefinition","accessPolicyId":"e2e-policy-open","contractPolicyId":"e2e-policy-open","assetsSelector":{"@type":"Criterion","operandLeft":"https://w3id.org/edc/v0.0.1/ns/id","operator":"=","operandRight":"e2e-asset-1"}}'; \
+	post contractdefinitions \
+		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"e2e-cd-did-b","@type":"ContractDefinition","accessPolicyId":"e2e-policy-did-b","contractPolicyId":"e2e-policy-did-b","assetsSelector":{"@type":"Criterion","operandLeft":"https://w3id.org/edc/v0.0.1/ns/id","operator":"=","operandRight":"e2e-asset-1"}}'; \
+	post contractdefinitions \
+		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"e2e-cd-did-wrong","@type":"ContractDefinition","accessPolicyId":"e2e-policy-open","contractPolicyId":"e2e-policy-did-wrong","assetsSelector":{"@type":"Criterion","operandLeft":"https://w3id.org/edc/v0.0.1/ns/id","operator":"=","operandRight":"e2e-asset-1"}}'; \
+	echo "provisioning OK"
+
+# The real pass/fail signal for the asset-exchange test: drives participant
+# -b's Management API (consumer) through a full DSP catalog -> negotiation
+# -> (for the two non-rejected scenarios) transfer against participant-a
+# (provider), for each of the three contract definitions provisioned above.
+# Two undocumented-anywhere quirks found by testing directly against a live
+# cluster, both handled below: (1) the catalog's own odrl:hasPolicy offers
+# omit "assigner"/"target" and any @context for their "odrl:"-prefixed
+# fields - ContractRequestValidator rejects a negotiation without them, and
+# a missing @context for the "odrl:" prefix used in those fields makes
+# Jetty itself reject the request with a bare, unlogged HTML 400 (JSON-LD
+# expansion fails before EDC's own exception mapper ever sees it) - both are
+# added back in before submitting. (2) the Public Data API expects the RAW
+# EDR token in the Authorization header, NOT "Bearer "-prefixed like the
+# DSP/Management APIs - a "Bearer " prefix here fails with "Failed to
+# decode token".
+verify-asset-exchange: provision-assets
+	@dbg() { kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
+	dbgi() { kubectl exec -i -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
+	mgmt_b=http://$(EDC_MGMT_SVC_B)/management; \
+	provider_addr=https://$(EDC_HOSTNAME)/protocol; \
+	catalog_req='{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"CatalogRequest","counterPartyAddress":"'"$$provider_addr"'","counterPartyId":"$(E2E_PARTICIPANT_DID)","protocol":"dataspace-protocol-http"}'; \
+	catalog=$$(dbg curl -sS -X POST "$$mgmt_b/v3/catalog/request" -H "x-api-key: changeit" -H "Content-Type: application/json" -d "$$catalog_req"); \
+	echo "catalog fetched ($$(echo "$$catalog" | dbgi jq -c '.["dcat:dataset"] | if type=="array" then length else 1 end' 2>/dev/null || echo '?') dataset(s))"; \
+	overall_ok=true; \
+	run_scenario() { \
+		cd_id="$$1"; expect_state="$$2"; expect_transfer="$$3"; \
+		echo ""; echo "=== scenario: $$cd_id (expect negotiation $$expect_state) ==="; \
+		offer=$$(echo "$$catalog" | dbgi jq -c --arg cd "$$cd_id" \
+			'(.["dcat:dataset"] | if type=="array" then . else [.] end)[] | (.["odrl:hasPolicy"] | if type=="array" then . else [.] end)[] | select((.["@id"] | split(":")[0] | @base64d) == $$cd)' \
+			| head -n1); \
+		if [ -z "$$offer" ]; then echo "FAIL: no offer for $$cd_id found in participant-b's catalog"; overall_ok=false; return; fi; \
+		neg_req=$$(echo "$$offer" | dbgi jq -c --arg addr "$$provider_addr" \
+			--arg assigner "$(E2E_PARTICIPANT_DID)" --arg target "e2e-asset-1" \
+			'{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"ContractRequest","counterPartyAddress":$$addr,"protocol":"dataspace-protocol-http","policy": (. + {"@context":"http://www.w3.org/ns/odrl.jsonld","assigner":$$assigner,"target":$$target})}'); \
+		neg_id=$$(dbg curl -sS -X POST "$$mgmt_b/v3/contractnegotiations" -H "x-api-key: changeit" -H "Content-Type: application/json" -d "$$neg_req" | dbgi jq -r '.["@id"]'); \
+		if [ -z "$$neg_id" ] || [ "$$neg_id" = "null" ]; then echo "FAIL: negotiation POST did not return an id"; overall_ok=false; return; fi; \
+		echo "negotiation $$neg_id started, polling..."; \
+		elapsed=0; state=""; \
+		while [ $$elapsed -lt $(ASSET_TRANSFER_TIMEOUT) ]; do \
+			state=$$(dbg curl -sS "$$mgmt_b/v3/contractnegotiations/$$neg_id" -H "x-api-key: changeit" | dbgi jq -r '.state // .["edc:state"] // empty'); \
+			echo "  [$${elapsed}s] state=$$state"; \
+			case "$$state" in FINALIZED|TERMINATED) break ;; esac; \
+			sleep $(ASSET_TRANSFER_INTERVAL); elapsed=$$((elapsed+$(ASSET_TRANSFER_INTERVAL))); \
+		done; \
+		if [ "$$state" != "$$expect_state" ]; then echo "FAIL: expected negotiation state $$expect_state, got '$$state'"; overall_ok=false; return; fi; \
+		echo "PASS: negotiation reached $$state as expected"; \
+		if [ "$$expect_transfer" != "true" ]; then return; fi; \
+		agreement_id=$$(dbg curl -sS "$$mgmt_b/v3/contractnegotiations/$$neg_id" -H "x-api-key: changeit" | dbgi jq -r '.contractAgreementId // .["edc:contractAgreementId"]'); \
+		xfer_req='{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"TransferRequest","protocol":"dataspace-protocol-http","counterPartyAddress":"'"$$provider_addr"'","contractId":"'"$$agreement_id"'","transferType":"HttpData-PULL","dataDestination":{"type":"HttpData"}}'; \
+		xfer_id=$$(dbg curl -sS -X POST "$$mgmt_b/v3/transferprocesses" -H "x-api-key: changeit" -H "Content-Type: application/json" -d "$$xfer_req" | dbgi jq -r '.["@id"]'); \
+		if [ -z "$$xfer_id" ] || [ "$$xfer_id" = "null" ]; then echo "FAIL: transfer POST did not return an id"; overall_ok=false; return; fi; \
+		echo "transfer $$xfer_id started, polling..."; \
+		elapsed=0; tstate=""; \
+		while [ $$elapsed -lt $(ASSET_TRANSFER_TIMEOUT) ]; do \
+			tstate=$$(dbg curl -sS "$$mgmt_b/v3/transferprocesses/$$xfer_id" -H "x-api-key: changeit" | dbgi jq -r '.state // .["edc:state"] // empty'); \
+			echo "  [$${elapsed}s] state=$$tstate"; \
+			case "$$tstate" in STARTED|COMPLETED) break ;; TERMINATED) break ;; esac; \
+			sleep $(ASSET_TRANSFER_INTERVAL); elapsed=$$((elapsed+$(ASSET_TRANSFER_INTERVAL))); \
+		done; \
+		if [ "$$tstate" != "STARTED" ] && [ "$$tstate" != "COMPLETED" ]; then echo "FAIL: transfer did not reach STARTED/COMPLETED (got '$$tstate')"; overall_ok=false; return; fi; \
+		edr=$$(dbg curl -sS "$$mgmt_b/v3/edrs/$$xfer_id/dataaddress" -H "x-api-key: changeit"); \
+		endpoint=$$(echo "$$edr" | dbgi jq -r '.endpoint // .["edc:endpoint"]'); \
+		token=$$(echo "$$edr" | dbgi jq -r '.authorization // .["edc:authorization"]'); \
+		if [ -z "$$endpoint" ] || [ "$$endpoint" = "null" ]; then echo "FAIL: no EDR endpoint returned"; overall_ok=false; return; fi; \
+		data=$$(dbg curl -sS --cacert /tmp/ca.pem -H "Authorization: $$token" "$$endpoint"); \
+		echo "fetched data: $$data"; \
+		case "$$data" in *"hello from e2e-asset-1"*) echo "PASS: transferred data matches expected content" ;; *) echo "FAIL: unexpected transferred data"; overall_ok=false ;; esac; \
+	}; \
+	run_scenario e2e-cd-open FINALIZED true; \
+	run_scenario e2e-cd-did-b FINALIZED true; \
+	run_scenario e2e-cd-did-wrong TERMINATED false; \
+	kubectl delete pod e2e-transfer-debug -n $(EDC_NAMESPACE) --ignore-not-found --wait=false; \
+	echo ""; \
+	if [ "$$overall_ok" != "true" ]; then echo "verify-asset-exchange: FAILED"; exit 1; fi; \
+	echo "verify-asset-exchange: all scenarios passed"
 
 #
 # top-level

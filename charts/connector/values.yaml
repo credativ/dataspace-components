@@ -585,6 +585,12 @@ participantSeeder:
     # Overrides the image tag whose default is the chart appVersion.
     tag: ""
 
+  # PEM content of an additional CA certificate the seeder script should trust,
+  # on top of its normal system CA bundle (added via ssl.load_verify_locations,
+  # not a replacement). Only needed when the identity hub's domain points at a
+  # self-signed-cert endpoint (e.g. a local test cluster's own Ingress).
+  trustedCaCertPem: ""
+
   # Set to true to run the seeder script once after install/upgrade via a Helm hook Job
   autoSeed:
     enabled: false

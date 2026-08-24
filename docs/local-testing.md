@@ -31,11 +31,14 @@ for Gradle, `dataspace-components-ct-cache` for the Helm repo cache and the
 
 **Scope boundary — read this before treating `make e2e` as a full test:**
 it only reaches "Layer 2" health (see [`charts/README.md`](../charts/README.md#testing)) —
-pods come up, `helm test` liveness probes pass. It does **not** exercise the
-real dataspace business flow (catalog → negotiation → transfer), because that
-additionally needs a real external BaSyx installation (Keycloak, AAS
+pods come up, `helm test` liveness probes pass. It does **not** exercise VC
+issuance or the catalog → negotiation → transfer flow; see
+[`make e2e-vc`](#make-e2e-vc) and [`make e2e-vc-transfer`](#make-e2e-vc-transfer)
+below for those. Even `e2e-vc-transfer`'s transfer test stops short of the
+*real* dataspace business flow: it uses a synthetic in-cluster asset, not one
+backed by an actual external BaSyx installation (Keycloak, AAS
 Environment/Registry/Discovery) per [`docs/quick-start.md`](quick-start.md) —
-out of scope to automate locally.
+that combination stays out of scope to automate locally.
 
 ## Prerequisites
 
@@ -43,6 +46,8 @@ out of scope to automate locally.
 |---|---|
 | `build`, `images`, `charts-lint` | Docker only |
 | `e2e`, `e2e-clean` | Docker + `kind` + `kubectl` + `helm` |
+| `e2e-vc` | same as `e2e`, plus `openssl` (self-signed CA/cert generation) |
+| `e2e-vc-transfer` | same as `e2e-vc` — no new host tool (`jq` runs inside a debug pod, not on the host) |
 
 Every target fails fast with a clear error (`check-docker`/`check-tools`) if
 a prerequisite is missing or the Docker daemon isn't reachable, rather than
@@ -169,7 +174,7 @@ manual copy-paste commands against a pre-existing cluster:
 `AUTO_SEED` (default `true`) additionally exercises the issuerSeeder/participantSeeder
 [auto-seeding](auto-seeding.md) hook Jobs, using the minimal definitions in
 `charts/dataspace-core/values/values.e2e.yaml` / `charts/connector/values/values.e2e.yaml`:
-one participant (`did:web:participant-a.e2e.local`), a `demo`-type attestation, a
+one participant (`did:web:participant-a.example.com`), a `demo`-type attestation, a
 `MembershipCredential` definition, and a matching credential request. Set
 `AUTO_SEED=false` to skip this (e.g. `make e2e AUTO_SEED=false`).
 
@@ -182,13 +187,16 @@ participant is actually registered as a holder on the issuer and as a
 participant on the Identity Hub, the attestation and credential definition
 are created on the issuer, and the credential request is accepted (all
 confirmed by querying the REST APIs directly from an in-cluster debug pod).
-**Not verified:** that a `MembershipCredential` is actually issued — the
+**Not verified here:** that a `MembershipCredential` is actually issued — the
 credential request only triggers the *asynchronous* DCP issuance protocol,
 during which the Identity Hub and Issuer Service resolve each other's
-`did:web` DIDs over real HTTPS. Neither exists here (no Ingress, no TLS), so
-the request is accepted but the credential never arrives; `GET .../credentials`
-for the participant stays `[]`. This is the same scope boundary as the rest of
-`make e2e` (see the top of this doc) — Layer 2 only, not the real business flow.
+`did:web` DIDs over real HTTPS. Neither exists in plain `make e2e` (no
+Ingress, no TLS), so the request is accepted but the credential never
+arrives; `GET .../credentials` for the participant stays `[]`. This is the
+same scope boundary as the rest of `make e2e` (see the top of this doc) —
+Layer 2 only, not the real business flow. **`make e2e-vc` below closes
+exactly this gap** by standing up real Ingress/TLS/DNS and verifying the
+credential actually appears.
 
 Since the charts route the identity/admin APIs through a single public
 Ingress hostname by default (no port, path-based routing), and `make e2e` has
@@ -243,6 +251,206 @@ dataspace business flow (see the scope boundary above) — only that
   they resume fine afterwards) or raise the VM's memory allocation if this
   happens.
 
+### `make e2e-vc`
+
+Opt-in, heavier sibling of `make e2e` that closes the one gap called out
+above: it stands up just enough real Ingress/TLS/DNS infrastructure for the
+Identity Hub and Issuer Service to resolve each other's `did:web` DIDs over
+actual HTTPS, and verifies that a `MembershipCredential` is genuinely
+*issued*, not just requested. Never folded into plain `make e2e` — it patches
+the cluster-wide CoreDNS ConfigMap and installs a real `ingress-nginx`, both
+meaningfully more invasive/fragile than anything else in this file. Assumes a
+**fresh** `kind` cluster (see the "Behavior" note below).
+
+1. `e2e-vc-certs` — generates one self-signed CA and one leaf certificate
+   into a gitignored `.e2e-certs/` directory, and creates a matching
+   `kubernetes.io/tls` Secret in the `dataspace-core`/`participant-a`
+   namespaces. The certificate's SAN unconditionally covers all three
+   hostnames used anywhere in this file (including `participant-b`'s,
+   unused until `make e2e-vc-transfer` below) — one shared cert stays valid
+   for both targets without regenerating it, and an unused extra SAN name is
+   inert. The CA key never leaves `.e2e-certs/`; only the CA cert is later
+   injected into the JVM truststores and the seeders' own trust config.
+2. `ingress-nginx` — installs a ClusterIP-only `ingress-nginx` (no host
+   networking needed; only in-cluster pods need to reach it).
+3. `patch-coredns` — patches the `coredns` ConfigMap in `kube-system` with a
+   `hosts` block resolving all three hostnames (again, participant-b's is
+   unused here) to the ingress-nginx ClusterIP, then restarts CoreDNS. Must
+   happen before any `dataspace-core`/`edc` pod starts (see "fresh cluster"
+   note below).
+4. `deploy-core`/`deploy-connector` with `INGRESS_MODE=public` — real
+   Ingress + TLS + `customCaCertificates` (imported into each JVM's
+   truststore by `keytool-generator.sh`) instead of `make e2e`'s direct
+   Service+port routing.
+5. `helm-test-core`/`helm-test-connector` — same Layer 2 liveness checks as
+   `make e2e`.
+6. `verify-vc-issuance` (skip with `VERIFY_ISSUANCE=false`) — polls the
+   Identity Hub's `GET .../participants/{did}/credentials` from an in-cluster
+   debug pod (default: every `VC_POLL_INTERVAL`s, up to `VC_POLL_TIMEOUT`s)
+   until a `MembershipCredential` actually appears, using the participant
+   seeder's own `PARTICIPANT_KEY` Secret. Exits non-zero with the last
+   response body on timeout.
+
+**Verified end-to-end**, including two real, pre-existing bugs this test
+uncovered (both fixed — not just theoretical risks):
+
+- **`--set-file` backslash-escaping bug (Makefile).** The chart's
+  `customCaCertificates` map needs a flat key containing a literal dot
+  (`e2e-ca.pem`), which Helm's own value parser supports via `\.`. But
+  writing `customCaCertificates.e2e-ca\.pem` directly in a Makefile recipe
+  line lets the **shell** consume that single backslash before Helm ever
+  sees the argument — Helm then received an unescaped dot and built a
+  *nested* map (`customCaCertificates.e2e-ca.pem` → `{e2e-ca: {pem: ...}}`)
+  instead of a flat key. The rendered Secret ended up containing the literal
+  string `map[pem:-----BEGIN CERTIFICATE-----...]` (Go's default map
+  stringification) instead of the actual PEM text, so
+  `keytool-generator.sh` (which only looks for `*.pem`/`*.crt` *files*)
+  never imported it — the truststore silently kept only the JRE defaults.
+  Symptom: `WebDidResolver` failed `did:web` resolution with `PKIX path
+  building failed: unable to find valid certification path to requested
+  target`, even though the CA-injection plumbing looked correct end-to-end
+  in the chart templates. Fix: write `\\.` (not `\.`) in the Makefile so the
+  shell reduces it to a literal `\.` that Helm's parser then sees and
+  correctly escapes.
+- **Missing `mappings` in the e2e credential definition.** The demo
+  `AttestationSource` (`DemoAttestationSourceFactory`/`DemoAttestationSource.java`)
+  returns `{"participant": {"name": "Alice"}, "onboarding": {"signedDocuments": true}}`,
+  but `charts/dataspace-core/values/values.e2e.yaml`'s credential definition
+  had `mappings: []` — with no mapping telling the Issuer Service which
+  attestation field to project into `credentialSubject`, issuance failed
+  after its retry budget with `Missing credentialSubject in claims`
+  (`IssuanceProcessManagerImpl`). This was never visible before the CA fix
+  above, since DID resolution always failed first. Fixed by adding one
+  mapping (`participant.name` → `credentialSubject.participant_name`),
+  matching the pattern already used by
+  `seeders/issuer-seeder/definitions/credentials/demo-credential-def-1.json`.
+
+**What it tests, and what it still doesn't:** a real, signed
+`VC1_0_JWT` `MembershipCredential` appears for the seeded participant, issued
+by the Issuer Service and readable back from the Identity Hub — the full DCP
+issuance protocol, not just request acceptance. It does **not** test
+revocation, re-issuance, or the real dataspace business flow (same scope
+boundary as `make e2e`).
+
+**Behavior:**
+- **Requires a fresh cluster.** `patch-coredns` must complete before the
+  first `dataspace-core`/`edc` pod starts — the JDK's DNS negative-cache
+  means a pod that already failed to resolve a fake hostname can keep
+  failing after CoreDNS is fixed, until it restarts. Run
+  `make e2e-clean e2e-vc` rather than layering `e2e-vc` onto an
+  already-running `make e2e` cluster.
+- `deploy-core`/`deploy-connector`/`helm-test-core`/`helm-test-connector` are
+  all `.PHONY` and reference each other as prerequisites — `e2e-vc` invokes
+  all four as goals of **one** recursive `$(MAKE) INGRESS_MODE=public ...`
+  call, never as separate `$(MAKE)` invocations. `.PHONY` "already built"
+  tracking doesn't persist across separate `make` processes, so calling them
+  separately would silently re-run `deploy-core` with whatever
+  `INGRESS_MODE` that particular call happened to default to, undoing the
+  public-mode install just made.
+- `INGRESS_MODE` (default `bypass`) is what actually switches
+  `deploy-core`/`deploy-connector` between `make e2e`'s direct-Service
+  routing and `e2e-vc`'s real Ingress+TLS — plain `make e2e` never needs to
+  know it exists.
+
+### `make e2e-vc-transfer`
+
+Opt-in, heavier sibling of `make e2e-vc` that closes its remaining gap: a
+second participant (`participant-b`, its own release/namespace/hostname,
+`edcSystem`/dashboard/MongoDB disabled to save resources — not needed for
+this test) and a real DSP **catalog → negotiation → transfer** between the
+two connectors against a synthetic in-cluster `HttpData` asset, under three
+ODRL policies. **Standalone, not layered on top of a prior `make e2e-vc`
+run** — it has its own full prerequisite chain (`e2e-vc-certs-b`,
+`ingress-nginx`, `patch-coredns`), which happens to re-run the exact same
+`e2e-vc-certs`/`ingress-nginx`/`patch-coredns` steps described above (all
+idempotent) rather than depending on the `e2e-vc` target itself. The only
+addition is `e2e-vc-certs-b` (creates participant-b's namespace and applies
+the already-3-hostname-covering TLS Secret there — no cert regeneration
+needed, see above). Participant-b's deploy is bundled into the same single
+recursive `$(MAKE)` call as core/participant-a, for the same
+`.PHONY`-re-triggering reason described above.
+
+1. Deploys `dataspace-core`, `participant-a`, and `participant-b`
+   (`INGRESS_MODE=public`), runs `helm test` for all three, then verifies
+   VC issuance for **both** participants (`verify-vc-issuance`, reused via
+   its `VC_CHECK_*` override variables — see below).
+2. `provision-assets` — creates a minimal static HTTP data source ("owned"
+   by participant-a: an `nginx:alpine` pod serving one JSON file from a
+   ConfigMap, plus a Service) and a shared curl+jq debug pod (`jq`: parses
+   catalog/negotiation/transfer JSON; not preinstalled in `curlimages/curl`,
+   the image `make e2e-vc` uses). Then provisions, via plain `curl` against
+   participant-a's Management API (no Helm hook, no seeder script — chosen
+   over wiring up the existing-but-unused `seeders/provider-seeder` for
+   simplicity): one `Asset`, three `PolicyDefinition`s, and three matching
+   `ContractDefinition`s —
+   - `e2e-policy-open` / `e2e-cd-open`: bare `{"action":"use"}`, no
+     constraint.
+   - `e2e-policy-did-b` / `e2e-cd-did-b`: `HolderIdentifier eq` participant
+     -b's real DID (see [`docs/edc-policies.md`](edc-policies.md)) as both
+     access and contract policy.
+   - `e2e-policy-did-wrong` / `e2e-cd-did-wrong`: access policy **open**
+     (so the offer is still discoverable in the catalog) but contract
+     policy gated on a DID participant-b does **not** hold — proves the
+     negotiation is actively rejected, not just silently absent from the
+     catalog.
+3. `verify-asset-exchange` — from participant-b (consumer), fetches
+   participant-a's catalog once, then for each of the three contract
+   definitions: extracts the matching offer, submits a `ContractRequest`,
+   polls until `FINALIZED`/`TERMINATED` and asserts the expected outcome;
+   for the two `FINALIZED` scenarios, additionally drives a
+   `HttpData-PULL` transfer to `STARTED`, fetches the EDR
+   (`GET /v3/edrs/{id}/dataaddress`), and fetches the actual data through
+   it, asserting the content matches.
+
+**Verified end-to-end**, including three more undocumented-anywhere quirks
+this test uncovered (all fixed in the Makefile, not just worked around):
+
+- **Offer `@id` is not a plain string.** The catalog's `odrl:hasPolicy`
+  offers have `@id` values shaped
+  `base64(contractDefinitionId):base64(assetId):base64(uuid)` — matching a
+  contract definition by prefix requires decoding the first segment
+  (`split(":")[0] | @base64d` in `jq`), not a plain `startswith()`.
+- **A catalog offer can't be resubmitted as-is.** `ContractRequestValidator`
+  requires `assigner` (the provider's DID) and `target` (the asset id) on
+  the policy object, and the offer's own `odrl:`-prefixed fields need a
+  `"@context": "http://www.w3.org/ns/odrl.jsonld"` *on the policy object
+  itself* — without it, JSON-LD expansion fails before EDC's own exception
+  mapper ever runs, and the connector's Jetty returns a bare, completely
+  unlogged HTML `400 Bad Request` (no exception, no log line at any level –
+  confirmed by tailing the connector pod's logs live while reproducing it).
+  Both are added back onto the extracted offer before submitting.
+- **The Public Data API's token header has no `Bearer ` prefix,** unlike
+  every other API in this stack (DSP, Management) — sending
+  `Authorization: Bearer <token>` instead of `Authorization: <token>` to
+  the EDR endpoint fails with `{"errors":["Failed to decode token"]}`.
+
+**What it tests, and what it still doesn't:** a real, policy-gated DSP
+negotiation and `HttpData-PULL` transfer between two independently-identified
+connectors, including a genuine rejection path (not just catalog filtering).
+It does **not** test provider-push transfers, re-negotiation/termination
+flows, or (same boundary as everywhere else in this file) the real business
+flow against actual BaSyx-backed assets.
+
+**Behavior:**
+- Same fresh-cluster requirement as `make e2e-vc` (run
+  `make e2e-clean e2e-vc-transfer`), for the same CoreDNS negative-cache
+  reason.
+- `verify-vc-issuance`'s `VC_CHECK_NAMESPACE`/`VC_CHECK_DID`/`VC_CHECK_SVC`/
+  `VC_CHECK_SECRET` variables (all default to participant-a's own values)
+  exist specifically so this target can reuse it for participant-b without
+  duplicating the polling logic — safe to call as a separate `$(MAKE)`
+  invocation per participant, unlike `deploy-core`/`deploy-connector`,
+  since it has no other `.PHONY` targets depending on it.
+- `provision-assets`/`verify-asset-exchange` are idempotent re-run targets:
+  re-provisioning tolerates `409 Conflict` (objects already exist) and both
+  reuse an existing `e2e-asset-source`/`e2e-transfer-debug` pod instead of
+  recreating it if one is already running.
+- A **third full connector stack** (participant-b) on the same single-node
+  `kind` cluster is a meaningfully heavier resource footprint than
+  `make e2e-vc` — see the CPU "Resource note" above; disabling
+  `edcSystem` for participant-b (no dashboard/MongoDB) is a deliberate
+  mitigation, not just a simplification.
+
 ### `make e2e-clean`
 
 `kind delete cluster --name $(KIND_CLUSTER)` — always the explicit configured
@@ -261,10 +469,18 @@ Pass as `make TARGET VAR=value`:
 | Variable | Default | Meaning |
 |---|---|---|
 | `IMAGE_TAG` | `local` | Tag used for all 6 locally-built images |
-| `KIND_CLUSTER` | `dataspace-components` | Name of the kind cluster `make e2e` creates/uses |
+| `KIND_CLUSTER` | `dataspace-components` | Name of the kind cluster `make e2e`/`e2e-vc`/`e2e-vc-transfer` create/use |
 | `CORE_NAMESPACE` | `dataspace-core` | Namespace `dataspace-core` is installed into |
-| `EDC_NAMESPACE` | `participant-a` | Namespace the `connector` chart is installed into |
-| `HELM_TIMEOUT` | `5m` | Timeout for every `--wait`/`helm test` call in `make e2e` |
-| `AUTO_SEED` | `true` | Enables the issuerSeeder/participantSeeder auto-seeding hook Jobs in `make e2e` |
+| `EDC_NAMESPACE` | `participant-a` | Namespace the `connector` chart (participant-a) is installed into |
+| `HELM_TIMEOUT` | `5m` | Timeout for every `--wait`/`helm test` call across all `e2e*` targets |
+| `AUTO_SEED` | `true` | Enables the issuerSeeder/participantSeeder auto-seeding hook Jobs — applies to every `e2e*` target, including `e2e-vc-transfer`'s participant-b deploy |
+| `INGRESS_MODE` | `bypass` | `bypass` = `make e2e`'s direct-Service routing; `public` = `make e2e-vc`/`e2e-vc-transfer`'s real Ingress+TLS. Only meaningful when passed explicitly to `deploy-core`/`deploy-connector`/`deploy-connector-b` |
+| `VERIFY_ISSUANCE` | `true` | Skips the credential-polling step(s) when set to `false` — in `make e2e-vc-transfer` this skips both participants' checks |
+| `VC_POLL_TIMEOUT` | `180` | Seconds `make e2e-vc`'s `verify-vc-issuance` polls before failing |
+| `VC_POLL_INTERVAL` | `5` | Seconds between polls in `verify-vc-issuance` |
+| `EDC_NAMESPACE_B` | `participant-b` | `e2e-vc-transfer` only, participant-b's namespace |
+| `EDC_RELEASE` / `EDC_RELEASE_B` | `edc` / `edc-b` | `e2e-vc-transfer` only, the two `charts/connector` Helm release names |
+| `ASSET_TRANSFER_TIMEOUT` | `90` | Seconds `verify-asset-exchange` polls a negotiation/transfer before failing |
+| `ASSET_TRANSFER_INTERVAL` | `3` | Seconds between polls in `verify-asset-exchange` |
 
 `make help` prints this same reference plus the scope-boundary reminder.
