@@ -13,6 +13,39 @@ See: https://github.com/cloudnative-pg/charts
 The Operator takes care of all PostgreSQL Clusters.
 Therefore, it only has to be installed once per Kubernetes Cluster.
 
+## Ingress controller requirements
+
+If you add an `nginx.ingress.kubernetes.io/configuration-snippet` or
+`server-snippet` annotation to any Ingress created by these charts (e.g. to
+force a specific `Accept` header for a backend that does strict JAX-RS
+content negotiation, such as the Issuer Service's `did:web` document
+endpoint), be aware: modern `ingress-nginx` classifies
+`configuration-snippet`/`server-snippet` as "Critical" risk and rejects it
+by default — and, importantly, **doesn't just drop that one annotation**: it
+silently generates an incomplete config for the *entire* Ingress object
+(most paths missing), with only an easy-to-miss "contains risky annotation"
+line in the controller's own logs, no error surfaced anywhere else (e.g. via
+`kubectl describe ingress` or Ingress status). To use such an annotation with
+`ingress-nginx`, set on the controller (`allow-snippet-annotations` alone is
+**not** enough on its own in current `ingress-nginx` —
+`annotations-risk-level` must also be raised to admit "Critical"-classified
+annotations):
+
+```bash
+helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
+  --set controller.config.allow-snippet-annotations="true" \
+  --set controller.config.annotations-risk-level="Critical" \
+  ...
+```
+
+Found while building the local `make e2e-vc` test — `dataspace-core`'s
+example values used to ship exactly this kind of annotation on the Issuer
+Service's Ingress, and it's since been removed there (this repo's own EDC
+connectors don't send an `Accept` header that would need it, and keeping the
+annotation around purely for third-party `did:web` resolvers wasn't judged
+worth the extra ingress-nginx hardening requirement for the documented
+example). See [`docs/local-testing.md`](../docs/local-testing.md).
+
 # Components 
 
 ## Dataspace core

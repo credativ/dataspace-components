@@ -17,8 +17,6 @@ ingress:
   hostname: example.com
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt"
-    nginx.ingress.kubernetes.io/configuration-snippet: |
-      proxy_set_header Accept "application/json";
 
 issuerSeeder:
   enabled: true
