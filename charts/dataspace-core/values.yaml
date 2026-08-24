@@ -249,6 +249,17 @@ database:
   #     holderDid: "did:web:example.com%3A7083:consumer"
   initialMemberships: []
 
+# Blocks the issuerservice container from starting until its CNPG Postgres
+# Cluster's "-rw" Service accepts connections, avoiding a hard crash (EDC's
+# BaseRuntime makes a single connect attempt and exits on failure) and the
+# resulting Kubernetes restart on every fresh deploy.
+waitForDb:
+  enabled: true
+  image: busybox:1.36
+  # Generous default: CNPG Cluster bootstrap (especially with initdb SQL) can
+  # take a while on a resource-constrained node.
+  timeoutSeconds: 300
+
 issuerSeeder:
   # Set to true to deploy the issuer-seeder dashboard alongside the issuerservice
   enabled: false
