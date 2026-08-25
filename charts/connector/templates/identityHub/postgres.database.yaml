@@ -1,0 +1,12 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ include "edc-connector-identity-hub.fullname" . }}-database
+  labels:
+    {{- include "edc-connector-identity-hub.labels" . | nindent 4 }}
+spec:
+  cluster:
+    name: {{ include "edc-connector.fullname" . }}
+  name: identityhub
+  owner: identityhub

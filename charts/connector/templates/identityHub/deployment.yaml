@@ -34,7 +34,8 @@ spec:
       {{- end }}
       {{- if .Values.waitForDb.enabled }}
       initContainers:
-        {{- include "common.waitForPostgres" (dict "host" (printf "%s-rw" (include "edc-connector-identity-hub.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
+        {{- include "common.waitForPostgres" (dict "host" (printf "%s-rw" (include "edc-connector.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
+        {{- include "common.waitForPostgresAuth" (dict "host" (printf "%s-rw" (include "edc-connector.fullname" .)) "database" "identityhub" "secretName" (printf "%s-db-credentials" (include "edc-connector-identity-hub.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
       {{- end }}
       containers:
         - name: {{ .Chart.Name }}
@@ -50,20 +51,21 @@ spec:
           env:
             - name: EDC_SQL_SCHEMA_AUTOCREATE
               value: "true"
+            # Shares the edc-connector's CNPG Cluster instead of running a
+            # separate Postgres instance - see postgres.database.yaml /
+            # postgres.databaserole.yaml for the "identityhub" database/role
+            # declaratively provisioned on that shared cluster.
             - name: EDC_DATASOURCE_DEFAULT_URL
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "edc-connector-identity-hub.fullname" . }}-app
-                  key: jdbc-uri
+              value: "jdbc:postgresql://{{ include "edc-connector.fullname" . }}-rw:5432/identityhub"
             - name: EDC_DATASOURCE_DEFAULT_USER
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "edc-connector-identity-hub.fullname" . }}-app
-                  key: user
+                  name: {{ include "edc-connector-identity-hub.fullname" . }}-db-credentials
+                  key: username
             - name: EDC_DATASOURCE_DEFAULT_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "edc-connector-identity-hub.fullname" . }}-app
+                  name: {{ include "edc-connector-identity-hub.fullname" . }}-db-credentials
                   key: password
             - name: EDC_VAULT_HASHICORP_TOKEN
               valueFrom:

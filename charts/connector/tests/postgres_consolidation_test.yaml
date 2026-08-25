@@ -1,0 +1,47 @@
+suite: "edc-connector identity-hub shares the connector's CNPG Cluster"
+
+templates:
+  - templates/identityHub/postgres.database.yaml
+  - templates/identityHub/postgres.databaserole.yaml
+  - templates/identityHub/deployment.yaml
+  - templates/identityHub/secret.yaml
+
+values:
+  - ../values/values.unittest.yaml
+
+release:
+  name: edc-connector
+
+tests:
+  - it: "Database targets the edc-connector's own Cluster, not a separate one"
+    template: templates/identityHub/postgres.database.yaml
+    asserts:
+      - isKind:
+          of: Database
+      - equal:
+          path: spec.cluster.name
+          value: edc-connector
+      - equal:
+          path: spec.owner
+          value: identityhub
+
+  - it: "DatabaseRole references the same db-credentials Secret used by the Deployment"
+    template: templates/identityHub/postgres.databaserole.yaml
+    asserts:
+      - isKind:
+          of: DatabaseRole
+      - equal:
+          path: spec.login
+          value: true
+      - equal:
+          path: spec.passwordSecret.name
+          value: edc-connector-identity-hub-db-credentials
+
+  - it: "identity-hub connects to the shared cluster's -rw service and the identityhub database"
+    template: templates/identityHub/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EDC_DATASOURCE_DEFAULT_URL
+            value: "jdbc:postgresql://edc-connector-rw:5432/identityhub"

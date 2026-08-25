@@ -238,13 +238,17 @@ resources: {}
   #   cpu: 100m
   #   memory: 128Mi
 
-# CNPG Cluster related settings
+# CNPG Cluster related settings. Applies to the single shared Postgres
+# Cluster for this release - it serves both the edc-connector's own
+# database and the identity-hub's ("identityhub") database, the latter
+# provisioned declaratively via a Database/DatabaseRole pair rather than
+# its own separate Cluster (see identityHub/postgres.database.yaml).
 database:
-  # Number of instances per cluster
+  # Number of instances in the cluster
   instances: 1
   # Storage configuration
   storage:
-    # Volume size per instance
+    # Volume size for the instance
     size: 10Gi
 
 # Blocks the edc-connector and identity-hub containers from starting until
@@ -254,6 +258,12 @@ database:
 waitForDb:
   enabled: true
   image: busybox:1.36
+  # Used only by identity-hub's second initContainer, which additionally
+  # waits for its "identityhub" Database/DatabaseRole (declared on the
+  # edc-connector's shared Cluster) to actually authenticate - the Cluster's
+  # "-rw" Service can accept TCP connections before CNPG has finished
+  # reconciling that Database/DatabaseRole.
+  postgresClientImage: postgres:18-alpine
   # Generous default: CNPG Cluster bootstrap can take a while on a
   # resource-constrained node.
   timeoutSeconds: 300
