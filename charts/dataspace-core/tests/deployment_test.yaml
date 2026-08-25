@@ -87,3 +87,23 @@ tests:
           content:
             name: client-cert
           any: true
+
+  - it: "statuslist callback address uses https when ingress.tls is true"
+    template: templates/secret.yaml
+    set:
+      ingress.tls: true
+    documentIndex: 0
+    asserts:
+      - matchRegex:
+          path: stringData.EDC_STATUSLIST_CALLBACK_ADDRESS
+          pattern: "^https://"
+
+  - it: "statuslist callback address uses http when ingress.tls is false"
+    template: templates/secret.yaml
+    set:
+      ingress.tls: false
+    documentIndex: 0
+    asserts:
+      - matchRegex:
+          path: stringData.EDC_STATUSLIST_CALLBACK_ADDRESS
+          pattern: "^http://"
