@@ -35,6 +35,29 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if .Values.global.customCaCertificates }}
+      # The Java components (edc-connector, identity-hub, issuerservice) trust
+      # global.customCaCertificates via their JVM cacerts truststore. This
+      # dashboard is a plain Node.js app with no equivalent, so its HTTPS
+      # calls to the connector's management API (over the same
+      # custom-CA-signed ingress) fail with SELF_SIGNED_CERT_IN_CHAIN. Bundle
+      # the same PEM(s) into one file and point NODE_EXTRA_CA_CERTS at it -
+      # Node's native mechanism for trusting additional CAs, no code changes
+      # needed in the app itself.
+      initContainers:
+        - name: ca-bundle
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - cat /cacerts-src/*.pem > /cacerts/ca-bundle.pem 2>/dev/null || true
+          volumeMounts:
+            - name: cacerts-src
+              mountPath: /cacerts-src
+              readOnly: true
+            - name: ca-bundle
+              mountPath: /cacerts
+      {{- end }}
       containers:
         - name: edc-system
           {{- with .Values.edcSystem.securityContext }}
@@ -49,6 +72,10 @@ spec:
             - secretRef:
                 name: {{ include "edc-connector-edc-system.fullname" . }}-initial-user
           env:
+            {{- if .Values.global.customCaCertificates }}
+            - name: NODE_EXTRA_CA_CERTS
+              value: /cacerts/ca-bundle.pem
+            {{- end }}
             {{- range $key, $value := .Values.edcSystem.additionalVars }}
             - name: {{ $key }}
               value: {{ $value | quote }}
@@ -61,13 +88,29 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.edcSystem.volumeMounts }}
+          {{- if or .Values.edcSystem.volumeMounts .Values.global.customCaCertificates }}
           volumeMounts:
+            {{- if .Values.global.customCaCertificates }}
+            - name: ca-bundle
+              mountPath: /cacerts
+              readOnly: true
+            {{- end }}
+            {{- with .Values.edcSystem.volumeMounts }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
-      {{- with .Values.edcSystem.volumes }}
+      {{- if or .Values.edcSystem.volumes .Values.global.customCaCertificates }}
       volumes:
+        {{- if .Values.global.customCaCertificates }}
+        - name: cacerts-src
+          secret:
+            secretName: {{ include "edc-connector.fullname" . }}-shared-cacerts
+        - name: ca-bundle
+          emptyDir: {}
+        {{- end }}
+        {{- with .Values.edcSystem.volumes }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       {{- with .Values.edcSystem.nodeSelector }}
       nodeSelector:

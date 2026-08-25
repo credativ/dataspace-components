@@ -40,6 +40,39 @@ tests:
       - hasDocuments:
           count: 1
 
+  - it: "edcSystem gets no CA-trust wiring when global.customCaCertificates is unset"
+    template: templates/edcSystem/deployment.yaml
+    set:
+      edcSystem.enabled: true
+      edcSystem.mongodb.password: "test"
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NODE_EXTRA_CA_CERTS
+          any: true
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: "edcSystem trusts global.customCaCertificates via NODE_EXTRA_CA_CERTS"
+    template: templates/edcSystem/deployment.yaml
+    set:
+      edcSystem.enabled: true
+      edcSystem.mongodb.password: "test"
+      global.customCaCertificates:
+        ca.pem: "test-cert"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NODE_EXTRA_CA_CERTS
+            value: /cacerts/ca-bundle.pem
+      - contains:
+          path: spec.template.spec.initContainers
+          content:
+            name: ca-bundle
+          any: true
+
   - it: "participantSeeder Deployment absent when disabled (default)"
     template: templates/participantSeeder/deployment.yaml
     set:
