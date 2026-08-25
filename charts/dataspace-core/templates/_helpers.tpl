@@ -101,6 +101,20 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
+OTLP/gRPC endpoint for trace export. When jaeger.enabled=true, derives the
+address of this chart's own local Jaeger instance from the release name.
+Otherwise falls back to opentelemetry.otlpEndpoint, which must be set
+explicitly to an external/shared OTLP collector.
+*/}}
+{{- define "dataspace-core.otlpEndpoint" -}}
+{{- if .Values.jaeger.enabled -}}
+{{- printf "http://%s-jaeger:4317" .Release.Name -}}
+{{- else -}}
+{{- .Values.opentelemetry.otlpEndpoint -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Generate proxy environment variables from global.proxySettings.
 Produces http_proxy, https_proxy, no_proxy and JAVA_TOOL_OPTIONS.
 noProxy is reused for Java nonProxyHosts with commas replaced by pipes.

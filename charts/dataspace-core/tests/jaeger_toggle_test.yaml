@@ -1,0 +1,59 @@
+suite: "dataspace-core otlpEndpoint derivation (dataspace-core.otlpEndpoint helper)"
+
+templates:
+  - templates/deployment.yaml
+  - templates/secret.yaml
+  - templates/configmap.yaml
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "uses static endpoint when jaeger.enabled=false"
+    template: templates/deployment.yaml
+    set:
+      jaeger.enabled: false
+      opentelemetry.enabled: true
+      opentelemetry.otlpEndpoint: "http://custom-jaeger:4317"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: "http://custom-jaeger:4317"
+
+  - it: "derives endpoint from release name when jaeger.enabled=true"
+    template: templates/deployment.yaml
+    set:
+      jaeger.enabled: true
+      opentelemetry.enabled: true
+    release:
+      name: myrelease
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: "http://myrelease-jaeger:4317"
+
+  - it: "no OTEL_EXPORTER_OTLP_ENDPOINT when opentelemetry.enabled=false"
+    template: templates/deployment.yaml
+    set:
+      opentelemetry.enabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_EXPORTER_OTLP_ENDPOINT
+          any: true
+
+  - it: "sets OTEL_SDK_DISABLED when opentelemetry.enabled=false, since the OTel javaagent is always attached"
+    template: templates/deployment.yaml
+    set:
+      opentelemetry.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SDK_DISABLED
+            value: "true"

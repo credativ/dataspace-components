@@ -788,10 +788,13 @@ vault:
 # OpenTelemetry configuration for distributed tracing (Jaeger) and metrics (Prometheus).
 # The OTEL Java agent is injected at JVM startup via JVM_ARGS_EXTRA in the container image.
 opentelemetry:
-  # Set to false to disable OTEL instrumentation entirely
-  enabled: true
-  # OTLP gRPC endpoint of the Jaeger Collector (adjust namespace/service name as needed)
-  jaegerEndpoint: "http://dataspace-core-jaeger-collector:4317"
+  # Set to true to enable OTEL instrumentation
+  enabled: false
+  # OTLP/gRPC endpoint for trace export. Only used when jaeger.enabled=false;
+  # set this explicitly to an external/shared OTLP collector in that case.
+  # When jaeger.enabled=true, this chart's own local Jaeger instance is used
+  # automatically instead (derived from the release name).
+  jaegerEndpoint: ""
   # Port on which the OTEL Prometheus exporter exposes metrics for Prometheus scraping
   metricsPort: 9464
   # OTEL service name for the EDC Connector

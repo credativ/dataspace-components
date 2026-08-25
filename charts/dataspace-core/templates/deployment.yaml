@@ -101,13 +101,19 @@ spec:
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
               value: "grpc"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ .Values.opentelemetry.otlpEndpoint | quote }}
+              value: {{ include "dataspace-core.otlpEndpoint" . | quote }}
             - name: OTEL_METRICS_EXPORTER
               value: "prometheus"
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: {{ .Values.opentelemetry.metricsPort | quote }}
             - name: OTEL_EXPORTER_PROMETHEUS_HOST
               value: "0.0.0.0"
+          {{- else }}
+            # The OTel Java agent is always attached via OTEL_AGENT_ARGS baked into
+            # the image; without this it defaults to exporting to localhost:4317/4318
+            # and fails, even though opentelemetry.enabled=false.
+            - name: OTEL_SDK_DISABLED
+              value: "true"
           {{- end }}
             {{- include "dataspace-core.proxyEnv" . | nindent 12 }}
             {{- with .Values.issuerservice.extraEnv }}

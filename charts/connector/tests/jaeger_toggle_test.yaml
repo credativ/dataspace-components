@@ -45,3 +45,14 @@ tests:
           content:
             name: OTEL_EXPORTER_OTLP_ENDPOINT
           any: true
+
+  - it: "sets OTEL_SDK_DISABLED when opentelemetry.enabled=false, since the OTel javaagent is always attached"
+    template: templates/deployment.yaml
+    set:
+      opentelemetry.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SDK_DISABLED
+            value: "true"

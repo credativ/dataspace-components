@@ -87,6 +87,12 @@ spec:
               value: {{ .Values.opentelemetry.metricsPort | quote }}
             - name: OTEL_EXPORTER_PROMETHEUS_HOST
               value: "0.0.0.0"
+          {{- else }}
+            # The OTel Java agent is always attached via OTEL_AGENT_ARGS baked into
+            # the image; without this it defaults to exporting to localhost:4317/4318
+            # and fails, even though opentelemetry.enabled=false.
+            - name: OTEL_SDK_DISABLED
+              value: "true"
           {{- end }}
             {{- include "edc-connector.proxyEnv" . | nindent 12 }}
             {{- with .Values.edc.extraEnv }}
