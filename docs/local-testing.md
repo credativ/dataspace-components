@@ -250,6 +250,13 @@ dataspace business flow (see the scope boundary above) — only that
   `docker stop` other kind clusters' control-plane containers, not delete —
   they resume fine afterwards) or raise the VM's memory allocation if this
   happens.
+- For the same reason, `deploy-connector` overrides
+  `edcSystem.mongodb.members` down to `1` (the chart's own default, `3`, is a
+  real production replica set — three separate mongod pods competing for CPU
+  with everything else on a single-node `kind` cluster). A single-member
+  MongoDB "replica set" is a normal, supported dev/test topology, just
+  without HA; this is a local-test-only override, not a chart default
+  change.
 
 ### `make e2e-vc`
 

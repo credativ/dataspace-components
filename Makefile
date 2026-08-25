@@ -354,6 +354,12 @@ deploy-core: charts-deps cluster-prereqs
 		$(CORE_INGRESS_SET) \
 		--wait --timeout $(HELM_TIMEOUT)
 
+# edcSystem.mongodb.members=1: the chart's own default (3, a real replica
+# set) is production sizing - each extra member is a full mongod pod, and
+# this single-node kind cluster is already tight on CPU with everything
+# else running (see the "Resource note" in docs/local-testing.md). A single
+# -member "replica set" is a normal, supported MongoDB topology for
+# dev/test, just without HA.
 deploy-connector: charts-deps cluster-prereqs deploy-core
 	helm upgrade --install $(EDC_RELEASE) charts/connector \
 		--namespace $(EDC_NAMESPACE) --create-namespace \
@@ -363,6 +369,7 @@ deploy-connector: charts-deps cluster-prereqs deploy-core
 		--set edcSystem.enabled=true \
 		--set edcSystem.image.tag=$(IMAGE_TAG) \
 		--set edcSystem.mongodb.password=changeit \
+		--set edcSystem.mongodb.members=1 \
 		--set participantSeeder.enabled=true \
 		--set participantSeeder.image.tag=$(IMAGE_TAG) \
 		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \
