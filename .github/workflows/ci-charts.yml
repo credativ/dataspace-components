@@ -28,6 +28,15 @@ jobs:
         run: |
           helm repo add hashicorp https://helm.releases.hashicorp.com
           helm repo add jaegertracing https://jaegertracing.github.io/helm-charts
+      # Build dependencies for every chart up front. `ct lint` only builds deps
+      # for the charts it detects as changed, so a push that touches only one
+      # chart (e.g. connector) leaves the other chart's charts/ directory empty
+      # — and the later `helm template`/`helm unittest` steps that render it
+      # unconditionally then fail with a missing-dependency error.
+      - name: Build chart dependencies
+        run: |
+          helm dependency build charts/dataspace-core
+          helm dependency build charts/connector
       - name: Set up chart-testing
         uses: helm/chart-testing-action@v2
       - name: Run chart-testing (lint)
