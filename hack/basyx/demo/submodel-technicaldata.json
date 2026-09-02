@@ -1,0 +1,9 @@
+{
+  "modelType": "Submodel",
+  "id": "https://credativ.de/ids/sm/demo-1",
+  "idShort": "TechnicalData",
+  "description": [{ "language": "en", "text": "Technical data submodel" }],
+  "submodelElements": [
+    { "modelType": "Property", "idShort": "MaxSpeed", "valueType": "xs:int", "value": "1500" }
+  ]
+}

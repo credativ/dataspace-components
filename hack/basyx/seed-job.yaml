@@ -1,0 +1,52 @@
+# Seeds the BaSyx AAS Environment with demo AAS content for the dashboard's
+# asset picker. Applied by `make basyx-seed` after the demo files have been
+# turned into the `basyx-demo-seed` ConfigMap. Idempotent: 409 (already exists)
+# is treated as success, so re-runs are safe.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: basyx-demo-seed
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: basyx-demo-seed
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed
+          image: curlimages/curl:8.11.1
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              BASE="http://basyx-aas-environment:8082/aas-environment"
+              echo "Waiting for BaSyx at $BASE ..."
+              i=0
+              until curl -sf "$BASE/shells" >/dev/null 2>&1; do
+                i=$((i+3)); [ "$i" -ge 300 ] && { echo "timed out waiting for BaSyx"; exit 1; }
+                sleep 3
+              done
+              # Submodels first (shells reference them), then shells.
+              for f in /seed/submodel-*.json; do
+                [ -e "$f" ] || continue
+                code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/submodels" -H 'Content-Type: application/json' --data @"$f")
+                echo "POST submodel $(basename "$f") -> $code"
+                case "$code" in 2*|409) ;; *) echo "seed failed"; exit 1;; esac
+              done
+              for f in /seed/shell-*.json; do
+                [ -e "$f" ] || continue
+                code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/shells" -H 'Content-Type: application/json' --data @"$f")
+                echo "POST shell $(basename "$f") -> $code"
+                case "$code" in 2*|409) ;; *) echo "seed failed"; exit 1;; esac
+              done
+              echo "BaSyx demo seeding complete."
+          volumeMounts:
+            - name: seed
+              mountPath: /seed
+      volumes:
+        - name: seed
+          configMap:
+            name: basyx-demo-seed

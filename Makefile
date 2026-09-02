@@ -28,6 +28,18 @@ SHELL := /bin/bash
 
 IMAGE_TAG      ?= local
 IMG_PREFIX     := ghcr.io/credativ/dataspace-components
+# Official BaSyx Go Helm chart (test/demo AAS server for the dashboard's asset
+# picker). Installed as a separate release from the published repo; BASYX_IMAGE
+# is the Go AAS Environment image the overlay uses, pre-loaded into kind.
+BASYX_REPO_URL     ?= https://eclipse-basyx.github.io/charts/
+BASYX_CHART        ?= basyx/basyx
+BASYX_CHART_VERSION ?= 3.11.1
+BASYX_IMAGE        ?= eclipsebasyx/aasenvironment-go:1.0.9
+# cert-manager: the BaSyx Go chart always renders an internal cert-manager Issuer.
+CERT_MANAGER_VERSION ?= v1.16.2
+# The Go AAS Environment crash-loops until the configurationService Job has
+# bootstrapped the DB schema, so give it more headroom than HELM_TIMEOUT.
+BASYX_TIMEOUT  ?= 12m
 KIND_CLUSTER   ?= dataspace-components
 CORE_NAMESPACE ?= dataspace-core
 EDC_NAMESPACE  ?= participant-a
@@ -284,12 +296,13 @@ charts-unittest: charts-deps
 # header comment). Only verifies Layer 2 in-cluster health checks.
 #
 
-.PHONY: e2e e2e-clean kind-cluster kind-load cluster-prereqs cnpg-operator \
-        mongo-operator deploy-core deploy-connector helm-test-core helm-test-connector \
+.PHONY: e2e e2e-clean kind-cluster kind-load basyx-image-load basyx-repo cert-manager deploy-basyx basyx-seed \
+        cluster-prereqs cnpg-operator \
+        deploy-core deploy-connector helm-test-core helm-test-connector \
         deploy-connector-b helm-test-connector-b
 
-e2e: check-tools images kind-cluster kind-load cluster-prereqs charts-deps \
-     deploy-core deploy-connector helm-test-core helm-test-connector
+e2e: check-tools images kind-cluster kind-load basyx-image-load cluster-prereqs charts-deps \
+     deploy-core deploy-basyx basyx-seed deploy-connector helm-test-core helm-test-connector
 	@echo ""
 	@echo "e2e OK - Layer 2 in-cluster health checks passed on kind cluster '$(KIND_CLUSTER)'."
 	@echo "NOTE: this does NOT exercise the real business flow (needs external BaSyx + Keycloak)."
@@ -306,6 +319,55 @@ kind-load: kind-cluster
 	kind load docker-image $(IMG_PREFIX)/dashboard:$(IMAGE_TAG)          --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/issuer-seeder:$(IMAGE_TAG)      --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/participant-seeder:$(IMAGE_TAG) --name $(KIND_CLUSTER)
+
+# Pull the AAS Environment image pinned by the BaSyx overlay and load it into the
+# kind node, so the test/demo AAS server starts without the node needing registry
+# access at deploy time (the overlay sets pullPolicy: IfNotPresent).
+basyx-image-load: kind-cluster
+	docker image inspect $(BASYX_IMAGE) >/dev/null 2>&1 || docker pull $(BASYX_IMAGE)
+	kind load docker-image $(BASYX_IMAGE) --name $(KIND_CLUSTER)
+
+basyx-repo:
+	helm repo add basyx $(BASYX_REPO_URL) >/dev/null 2>&1 || true
+	helm repo update basyx
+
+# cert-manager (cluster-scoped, install once) — required because the BaSyx Go
+# chart always renders a cert-manager Issuer.
+cert-manager: kind-cluster
+	helm repo add jetstack https://charts.jetstack.io >/dev/null 2>&1 || true
+	helm repo update jetstack
+	helm upgrade --install cert-manager jetstack/cert-manager \
+		--namespace cert-manager --create-namespace \
+		--version $(CERT_MANAGER_VERSION) --set crds.enabled=true \
+		--wait --timeout $(HELM_TIMEOUT)
+
+# Install the official BaSyx Go chart (lean overlay: only the unsecured Go AAS
+# Environment + a single-instance CNPG database) as its own release into the
+# connector's namespace, so the dashboard reaches it at basyx-aas-environment:8082.
+#
+# Installed WITHOUT `helm --wait`: the Go AAS Environment crash-loops until the
+# configurationService Job has bootstrapped the DB schema, which trips the
+# Deployment's own progressDeadlineSeconds (600s) regardless of the helm timeout.
+# Instead we wait for the schema Job, then restart the AAS Environment so it
+# comes up cleanly on a fresh start.
+deploy-basyx: kind-cluster cnpg-operator cert-manager basyx-repo basyx-image-load
+	helm upgrade --install basyx $(BASYX_CHART) --version $(BASYX_CHART_VERSION) \
+		--namespace $(EDC_NAMESPACE) --create-namespace \
+		-f hack/basyx-values.e2e.yaml \
+		--timeout $(BASYX_TIMEOUT)
+	kubectl wait --for=condition=complete job/basyx-configuration \
+		-n $(EDC_NAMESPACE) --timeout=$(BASYX_TIMEOUT)
+	kubectl rollout restart deployment/basyx-aas-environment -n $(EDC_NAMESPACE)
+	kubectl rollout status deployment/basyx-aas-environment -n $(EDC_NAMESPACE) --timeout=180s
+
+# Seed demo AAS content (hack/basyx/demo/*.json) into the running BaSyx so the
+# dashboard's asset picker has shells/submodels to browse.
+basyx-seed: deploy-basyx
+	kubectl create configmap basyx-demo-seed -n $(EDC_NAMESPACE) \
+		--from-file=hack/basyx/demo/ --dry-run=client -o yaml | kubectl apply -f -
+	kubectl delete job basyx-demo-seed -n $(EDC_NAMESPACE) --ignore-not-found
+	kubectl apply -n $(EDC_NAMESPACE) -f hack/basyx/seed-job.yaml
+	kubectl wait --for=condition=complete job/basyx-demo-seed -n $(EDC_NAMESPACE) --timeout=300s
 
 e2e-clean: check-tools
 	kind delete cluster --name $(KIND_CLUSTER)
@@ -353,6 +415,8 @@ deploy-connector: charts-deps cluster-prereqs deploy-core
 		--set identityHub.image.tag=$(IMAGE_TAG) \
 		--set edcSystem.enabled=true \
 		--set edcSystem.image.tag=$(IMAGE_TAG) \
+		--set edcSystem.edcProvider.baseURL=http://edc-edc-connector:19193 \
+		--set edcSystem.basyx.serverUrl=http://basyx-aas-environment:8082/aas-environment \
 		--set participantSeeder.enabled=true \
 		--set participantSeeder.image.tag=$(IMAGE_TAG) \
 		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \

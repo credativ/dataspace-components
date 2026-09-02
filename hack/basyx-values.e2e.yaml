@@ -1,0 +1,47 @@
+# Lean overlay for the official BaSyx **Go** umbrella chart (basyx/basyx).
+# Deploys ONLY the Go AAS Environment (which bundles the AAS + Submodel +
+# ConceptDescription APIs in one service on :8082), backed by a single-instance
+# CloudNativePG database, unsecured — just enough for the dashboard's asset
+# picker in e2e/dev. All heavier components (Keycloak, web UI, registries,
+# discovery, per-service repos) stay off.
+#
+# Requires the cnpg operator (already an e2e prereq) and cert-manager (the chart
+# always renders an internal cert-manager Issuer). autocreateCa self-bootstraps
+# that CA so no pre-existing secret is needed.
+host: basyx.local
+
+tls:
+  enabled: false
+
+internal:
+  certificateIssuer:
+    autocreateCa: true
+
+keycloak: { enabled: false }
+aasWebGui: { enabled: false }
+# configurationService stays enabled (chart default): it bootstraps the shared
+# database schema/migrations that the Go AAS Environment validates on startup.
+
+aasEnvironment:
+  enabled: true
+  ingress:
+    enabled: false
+  # No registries/discovery deployed, so disable those integrations.
+  environment:
+    GENERAL_AASREGISTRYINTEGRATION: false
+    GENERAL_SUBMODELREGISTRYINTEGRATION: false
+    GENERAL_DISCOVERYINTEGRATION: false
+    GENERAL_EXTERNALURL: "http://basyx-aas-environment:8082/aas-environment"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+database:
+  type: postgres
+  clusterName: basyx-database
+  # Single small instance for the resource-constrained kind cluster (the chart
+  # default is 3 × 10Gi).
+  instances: 1
+  storage:
+    size: 1Gi

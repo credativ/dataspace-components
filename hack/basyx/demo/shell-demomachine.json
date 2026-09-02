@@ -1,0 +1,13 @@
+{
+  "modelType": "AssetAdministrationShell",
+  "id": "https://credativ.de/ids/aas/demo-1",
+  "idShort": "DemoMachineAAS",
+  "description": [{ "language": "en", "text": "Demo machine asset administration shell" }],
+  "assetInformation": {
+    "assetKind": "Instance",
+    "globalAssetId": "https://credativ.de/ids/asset/demo-1"
+  },
+  "submodels": [
+    { "type": "ModelReference", "keys": [{ "type": "Submodel", "value": "https://credativ.de/ids/sm/demo-1" }] }
+  ]
+}

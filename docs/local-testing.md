@@ -144,10 +144,9 @@ now runnable with one command and no local `helm`/`ct` install:
 **What it tests:** pure template rendering — no cluster, no images, no
 running pods. It catches broken YAML, missing required values, and template
 logic regressions (this is exactly what caught a real bug while this target
-was being built: `charts/connector/tests/edc_system_toggle_test.yaml` didn't
-set `edcSystem.mongodb.password`, which a prior hardening pass had made a
-hard-required value — the test would have failed the next time anyone ran
-it).
+was being built: `charts/connector/tests/edc_system_toggle_test.yaml` asserts
+the dashboard's Postgres wiring and CA-trust init containers, catching template
+logic regressions the next time anyone touches the chart).
 
 **Behavior:** the `helm` bundled in the chart-testing image is v3.16.4, not
 the v4.x some hosts may have installed locally — flags that changed between
@@ -164,10 +163,11 @@ manual copy-paste commands against a pre-existing cluster:
 
 1. `kind create cluster --name $(KIND_CLUSTER)` (default `dataspace-components`) — skipped if a cluster of that name already exists. Explicitly named, never the bare default `kind` cluster, so it can't clobber an unrelated kind cluster already on the machine.
 2. `kind load docker-image` all 6 images into it (no registry pull needed — matches `pullPolicy: IfNotPresent`).
-3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources) and the MongoDB Community Operator (into `$(EDC_NAMESPACE)`, default `participant-a` — needed because `edcSystem.enabled=true` creates a `MongoDBCommunity` CR there; CRD install is skipped if the CRDs already exist, so re-runs are safe). Vault is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
+3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources). No MongoDB operator is needed: the dashboard (`edcSystem`) shares the connector's CNPG cluster via a declaratively-provisioned `Database`/`DatabaseRole`. Vault is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
 4. `helm upgrade --install dataspace-core charts/dataspace-core` with the chart's own documented dev values file (`values/values.example.core.yaml`), a small `values/values.e2e.yaml` overlay with minimal seed definitions, and local image tags.
-5. `helm upgrade --install edc charts/connector` with `edcSystem` (dashboard) and `participantSeeder` enabled, its own `values/values.e2e.yaml` overlay, local image tags, and `edcSystem.mongodb.password` set explicitly (it's a hard-required value with no default — the install fails immediately and clearly without it).
-6. `helm test dataspace-core` and `helm test edc` — the actual pass/fail signal, driven by the `templates/tests/*.yaml` liveness hooks already shipped in each chart.
+5. Installs the **official BaSyx Go** chart (`basyx/basyx` from `https://eclipse-basyx.github.io/charts/`) as a separate `basyx` release, using the lean `hack/basyx-values.e2e.yaml` overlay (only the unsecured Go AAS Environment — which bundles the AAS/Submodel/CD APIs — plus a single-instance CNPG database; Keycloak/web-UI/registries off), then seeds demo AAS content (`hack/basyx/demo/*.json`). This gives the dashboard's asset picker a real BaSyx server to browse. Prerequisites installed here: **cert-manager** (the Go chart always renders a cert-manager Issuer) and the shared cnpg operator; the Go AAS Environment image is pre-loaded into kind (`make basyx-image-load`).
+6. `helm upgrade --install edc charts/connector` with `edcSystem` (dashboard) and `participantSeeder` enabled, its own `values/values.e2e.yaml` overlay, and local image tags. The dashboard's Postgres database/role/credentials are provisioned automatically on the shared CNPG cluster — no database passwords to set; `edcSystem.basyx.serverUrl` is pointed at the BaSyx Go AAS Environment (`http://basyx-aas-environment:8082/aas-environment` — the Go service serves its API under the `/aas-environment` context path).
+7. `helm test dataspace-core` and `helm test edc` — the actual pass/fail signal, driven by the `templates/tests/*.yaml` liveness hooks already shipped in each chart.
 
 ### Auto-seeding coverage
 
@@ -250,13 +250,9 @@ dataspace business flow (see the scope boundary above) — only that
   `docker stop` other kind clusters' control-plane containers, not delete —
   they resume fine afterwards) or raise the VM's memory allocation if this
   happens.
-- For the same reason, `deploy-connector` overrides
-  `edcSystem.mongodb.members` down to `1` (the chart's own default, `3`, is a
-  real production replica set — three separate mongod pods competing for CPU
-  with everything else on a single-node `kind` cluster). A single-member
-  MongoDB "replica set" is a normal, supported dev/test topology, just
-  without HA; this is a local-test-only override, not a chart default
-  change.
+- The dashboard adds no extra database pods: it uses the connector's existing
+  shared CNPG cluster (one more logical database on the same instance), so there
+  is nothing to size down for the single-node `kind` cluster.
 
 ### `make e2e-vc`
 
