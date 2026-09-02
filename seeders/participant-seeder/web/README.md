@@ -1,4 +1,11 @@
-# Participant Seeder Web UI
+# Participant Seeder Web UI (deprecated)
+
+> **Deprecated.** This FastAPI + Alpine.js UI has been reimplemented in the main
+> EDC System Dashboard (`dashboard/`), which now provides the Participants,
+> Credentials, DID Documents and Request-Templates screens against the same
+> IdentityHub API — as part of a single Node.js/TypeScript app. This web UI is no
+> longer deployed by the Helm charts (only the CLI seeding Job remains). It is
+> kept here for reference and will be removed in a future cleanup.
 
 FastAPI + Alpine.js admin interface for the participant-side IdentityHub operations.
 

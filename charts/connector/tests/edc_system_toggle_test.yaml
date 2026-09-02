@@ -115,20 +115,20 @@ tests:
             name: ca-bundle
           any: true
 
-  - it: "participantSeeder Deployment absent when disabled (default)"
-    template: templates/participantSeeder/deployment.yaml
+  - it: "participantSeeder seed Job absent when autoSeed disabled (default)"
+    template: templates/participantSeeder/job.yaml
     set:
-      participantSeeder.enabled: false
+      participantSeeder.autoSeed.enabled: false
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: "participantSeeder Deployment present when enabled"
-    template: templates/participantSeeder/deployment.yaml
+  - it: "participantSeeder seed Job present when autoSeed enabled"
+    template: templates/participantSeeder/job.yaml
     set:
-      participantSeeder.enabled: true
+      participantSeeder.autoSeed.enabled: true
     asserts:
       - hasDocuments:
           count: 1
       - isKind:
-          of: Deployment
+          of: Job
