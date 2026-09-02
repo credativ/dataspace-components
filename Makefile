@@ -191,11 +191,15 @@ gradle-build: check-docker
 		./gradlew build
 
 npm-build: check-docker
+	# Anonymous volume for node_modules so the Linux container's install does not
+	# clobber the host's platform-specific binaries (rollup/esbuild) in a
+	# bind-mounted node_modules (npm optional-deps are per-platform).
 	$(DOCKER_RUN) \
 		-v "$(CURDIR)/dashboard:/workspace" \
+		-v /workspace/node_modules \
 		-w /workspace \
 		$(NODE_IMAGE) \
-		npm ci
+		sh -c "npm ci && npm run build"
 
 seeders-build: check-docker
 	@for s in $(SEEDERS); do \
