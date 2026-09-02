@@ -17,10 +17,10 @@ graph TB
     end
 
     subgraph Dashboard["Dashboard"]
-        DS["Express.js\n(Node.js 24, Port 3005)"]
-        MDB[("MongoDB\n(Mongoose ODM)")]
-        Auth["Passport.js\n(local auth + JWT)"]
-        DS --- MDB
+        DS["Fastify + React SPA\n(TypeScript, Node.js 24, Port 8080)"]
+        PGD[("PostgreSQL\n(Drizzle ORM,\nshared CNPG cluster)")]
+        Auth["Session auth\n(bcrypt, PG-backed sessions)"]
+        DS --- PGD
         DS --- Auth
     end
 
@@ -261,16 +261,15 @@ graph TB
             end
 
             Vault_inst["HashiCorp Vault\n(participant keys & secrets)"]
-            MongoDB_op["MongoDB Community Operator"]
-            MDB_inst[("MongoDB Instance\n(Dashboard data)")]
-            EDC_sys["Dashboard Pod\n(Node.js, Port 3005)"]
+            CNPG_inst[("Shared CNPG Cluster\n(identityhub + edcsystem DBs)")]
+            EDC_sys["Dashboard Pod\n(Fastify + SPA, Port 8080)"]
             EDC_sys_svc["Service + Ingress"]
 
             EDC_pod --- IH_pod
             EDC_pod --- Vault_inst
             IH_pod --- Vault_inst
-            MongoDB_op -.->|"manages"| MDB_inst
-            EDC_sys --- MDB_inst
+            IH_pod --- CNPG_inst
+            EDC_sys --- CNPG_inst
             EDC_sys --- EDC_svc
             EDC_sys --- EDC_sys_svc
         end

@@ -147,7 +147,7 @@ helm test edc -n participant-a --logs --timeout 5m
 
 After a successful deployment and seeding:
 
-1. **Open the dashboard** — `http://localhost:3005` (or the Ingress URL)
+1. **Open the dashboard** — `http://localhost:8080` (or the Ingress URL)
 2. **Log in** with the configured admin user
 3. **Query the catalog** — go to `Catalog`, enter the provider URL, the provider's assets appear
 4. **Start negotiation** — select an asset → `Negotiate` → a contract agreement is created
