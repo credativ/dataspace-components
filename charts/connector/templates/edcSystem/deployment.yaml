@@ -107,18 +107,23 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if or .Values.edcSystem.volumeMounts .Values.global.customCaCertificates }}
+          {{- if or .Values.edcSystem.volumeMounts .Values.global.customCaCertificates .Values.edcSystem.policyTemplates }}
           volumeMounts:
             {{- if .Values.global.customCaCertificates }}
             - name: ca-bundle
               mountPath: /cacerts
               readOnly: true
             {{- end }}
+            {{- if .Values.edcSystem.policyTemplates }}
+            - name: policy-templates
+              mountPath: /app/policy-templates
+              readOnly: true
+            {{- end }}
             {{- with .Values.edcSystem.volumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- end }}
-      {{- if or .Values.edcSystem.volumes .Values.global.customCaCertificates }}
+      {{- if or .Values.edcSystem.volumes .Values.global.customCaCertificates .Values.edcSystem.policyTemplates }}
       volumes:
         {{- if .Values.global.customCaCertificates }}
         - name: cacerts-src
@@ -126,6 +131,11 @@ spec:
             secretName: {{ include "edc-connector.fullname" . }}-shared-cacerts
         - name: ca-bundle
           emptyDir: {}
+        {{- end }}
+        {{- if .Values.edcSystem.policyTemplates }}
+        - name: policy-templates
+          configMap:
+            name: {{ include "edc-connector-edc-system.fullname" . }}-policy-templates
         {{- end }}
         {{- with .Values.edcSystem.volumes }}
         {{- toYaml . | nindent 8 }}

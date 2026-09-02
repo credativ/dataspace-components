@@ -522,6 +522,19 @@ edcSystem:
     # Actual client secret used by the dashboard to query BaSyx (never stored in DB)
     clientSecret: ""
 
+  # Policy-definition templates (basis for new policies). The dashboard ships a
+  # curated set baked into the image. To override/extend them, provide a map of
+  # filename -> template document here; it is rendered into a ConfigMap and
+  # mounted over the image's template directory. Templates may use ${PLACEHOLDER}
+  # tokens (substituted in the dashboard when a template is applied).
+  # Example:
+  #   policyTemplates:
+  #     partner-only.json:
+  #       "@context": { "@vocab": "https://w3id.org/edc/v0.0.1/ns/", "odrl": "http://www.w3.org/ns/odrl/2/" }
+  #       "@id": "${POLICY_ID}"
+  #       policy: { "@type": "Set", "odrl:permission": [ ... ] }
+  policyTemplates: {}
+
   # Additional environment variables
   additionalVars:
     DEBUG: "*"
