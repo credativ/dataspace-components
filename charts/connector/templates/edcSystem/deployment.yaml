@@ -35,16 +35,24 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if .Values.global.customCaCertificates }}
-      # The Java components (edc-connector, identity-hub, issuerservice) trust
-      # global.customCaCertificates via their JVM cacerts truststore. This
-      # dashboard is a plain Node.js app with no equivalent, so its HTTPS
-      # calls to the connector's management API (over the same
-      # custom-CA-signed ingress) fail with SELF_SIGNED_CERT_IN_CHAIN. Bundle
-      # the same PEM(s) into one file and point NODE_EXTRA_CA_CERTS at it -
-      # Node's native mechanism for trusting additional CAs, no code changes
-      # needed in the app itself.
+      {{- if or .Values.global.customCaCertificates .Values.waitForDb.enabled }}
       initContainers:
+        {{- if .Values.waitForDb.enabled }}
+        # Wait for the shared CNPG cluster to accept connections and for the
+        # declaratively-provisioned edcsystem role/database to be reconciled,
+        # so the app never races the cluster bootstrap on startup.
+        {{- include "common.waitForPostgres" (dict "host" (printf "%s-rw" (include "edc-connector.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
+        {{- include "common.waitForPostgresAuth" (dict "host" (printf "%s-rw" (include "edc-connector.fullname" .)) "database" "edcsystem" "secretName" (printf "%s-db-credentials" (include "edc-connector-edc-system.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.global.customCaCertificates }}
+        # The Java components (edc-connector, identity-hub, issuerservice) trust
+        # global.customCaCertificates via their JVM cacerts truststore. This
+        # dashboard is a plain Node.js app with no equivalent, so its HTTPS
+        # calls to the connector's management API (over the same
+        # custom-CA-signed ingress) fail with SELF_SIGNED_CERT_IN_CHAIN. Bundle
+        # the same PEM(s) into one file and point NODE_EXTRA_CA_CERTS at it -
+        # Node's native mechanism for trusting additional CAs, no code changes
+        # needed in the app itself.
         - name: ca-bundle
           image: busybox:1.36
           command:
@@ -57,6 +65,7 @@ spec:
               readOnly: true
             - name: ca-bundle
               mountPath: /cacerts
+        {{- end }}
       {{- end }}
       containers:
         - name: edc-system
@@ -72,6 +81,16 @@ spec:
             - secretRef:
                 name: {{ include "edc-connector-edc-system.fullname" . }}-initial-user
           env:
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "edc-connector-edc-system.fullname" . }}-db-credentials
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "edc-connector-edc-system.fullname" . }}-db-credentials
+                  key: password
             {{- if .Values.global.customCaCertificates }}
             - name: NODE_EXTRA_CA_CERTS
               value: /cacerts/ca-bundle.pem

@@ -135,15 +135,10 @@ The dashboard is deployed as part of the `connector` chart (`edcSystem.*` values
 
 ### Requirements
 
-**MongoDB Operator**
-
-The MongoDB Community Operator needs to be installed in each namespace.
-Skip CRD installation if another MongoDB installation already takes care of it.
-
-Example
-```bash
-helm upgrade --install community-operator mongodb/community-operator --namespace participant-a --set community-operator-crds.enabled=false
-```
+The dashboard uses PostgreSQL on the connector's shared CloudNative-PG cluster
+(provisioned as a `Database`/`DatabaseRole`, same pattern as the Identity Hub).
+No separate database or operator is required — only the CloudNative-PG operator
+that the connector already depends on.
 
 ### Installation
 

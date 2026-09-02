@@ -13,10 +13,10 @@ This chart deploys all services needed for one participant to operate in an EDC-
 |-----------|-------------|
 | **EDC Connector** | Eclipse Dataspace Connector handling data transfer and policy negotiation |
 | **Identity Hub** | Manages participant identity, Verifiable Credentials, and DID document |
-| **PostgreSQL** | CloudNative-PG cluster for the Identity Hub |
+| **PostgreSQL** | CloudNative-PG cluster shared by the Identity Hub and the EDC System Dashboard |
 | **HashiCorp Vault** | Secret store per participant; auto-initialized via `postStart` hook |
-| **EDC System Dashboard** | *(optional)* Web UI for managing the connector (requires MongoDB operator) |
-| **Participant Seeder Dashboard** | *(optional)* Web UI for registering participants in the Identity Hub |
+| **EDC System Dashboard** | *(optional)* Web UI for managing the connector **and** the Identity Hub (participants, credentials, DID documents). Uses the shared CloudNative-PG cluster |
+| **Participant Seeder** | *(optional)* CLI Job that seeds participant credential requests into the Identity Hub (the former seeder web UI is now part of the EDC System Dashboard) |
 | **Jaeger** | *(optional)* All-in-one distributed tracing backend |
 
 ## Prerequisites
@@ -30,13 +30,9 @@ This chart deploys all services needed for one participant to operate in an EDC-
   helm dependency update
   ```
 
-- If the EDC System Dashboard is enabled, the [MongoDB Community Operator](https://github.com/mongodb/helm-charts) must be installed in the target namespace:
-
-  ```bash
-  helm upgrade --install community-operator mongodb/community-operator \
-    --namespace <namespace> \
-    --set community-operator-crds.enabled=false
-  ```
+- The EDC System Dashboard needs no extra database operator: it provisions a
+  `Database`/`DatabaseRole` on the connector's shared CloudNative-PG cluster
+  (same pattern as the Identity Hub).
 
 ## Installation
 
@@ -188,7 +184,12 @@ When `jaeger.enabled: true`, the OTLP endpoint is automatically derived from the
 
 ### EDC System Dashboard (optional)
 
-Enable with `edcSystem.enabled: true`. Requires the MongoDB Community Operator in the namespace.
+Enable with `edcSystem.enabled: true`. The dashboard is a TypeScript SPA (React)
+served by a Fastify backend; it stores its own data (users, settings, cached
+agreements, credential-request templates, sessions) in a `edcsystem` database on
+the connector's shared CloudNative-PG cluster — no separate database or operator
+required. It also embeds the former Participant-Seeder web UI (Identity Hub
+participants, credentials, DID documents).
 
 | Value | Default | Description |
 |-------|---------|-------------|
@@ -198,7 +199,6 @@ Enable with `edcSystem.enabled: true`. Requires the MongoDB Community Operator i
 | `edcSystem.initialUser.username` | `test` | Initial admin username |
 | `edcSystem.initialUser.password` | `test` | Initial admin password (bcrypt-hashed at runtime) |
 | `edcSystem.edcProvider.baseURL` | `""` | Override EDC provider URL; derived from `ingress.hostname` if empty |
-| `edcSystem.mongodb.members` | `3` | MongoDB replica set members |
 | `edcSystem.ingress.enabled` | `false` | Enable Ingress for the dashboard |
 | `edcSystem.ingress.hostname` | `edc-system.local` | Dashboard hostname |
 | `edcSystem.ingress.subpath` | `""` | Dashboard path prefix |

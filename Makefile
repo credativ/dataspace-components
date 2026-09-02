@@ -310,31 +310,19 @@ kind-load: kind-cluster
 e2e-clean: check-tools
 	kind delete cluster --name $(KIND_CLUSTER)
 
-cluster-prereqs: kind-cluster cnpg-operator mongo-operator
+cluster-prereqs: kind-cluster cnpg-operator
 
 # Cluster-scoped, install once. Needed because both
 # charts/connector/templates/identityHub/postgres.cluster.yaml and
 # charts/dataspace-core/templates/postgres.cluster.yaml create
-# postgresql.cnpg.io/v1 Cluster resources.
+# postgresql.cnpg.io/v1 Cluster resources. The dashboard (edcSystem) shares
+# the connector's CNPG cluster via a Database/DatabaseRole CR, so no separate
+# database operator is required.
 cnpg-operator: kind-cluster
 	helm repo add cnpg https://cloudnative-pg.github.io/charts >/dev/null 2>&1 || true
 	helm repo update cnpg
 	helm upgrade --install cnpg cnpg/cloudnative-pg \
 		--namespace cnpg-system --create-namespace \
-		--wait --timeout $(HELM_TIMEOUT)
-
-# Needed in EDC_NAMESPACE because edcSystem.enabled=true creates a
-# MongoDBCommunity CR there. CRDs are installed once cluster-wide; skipped
-# on subsequent (re-)runs if they already exist.
-mongo-operator: kind-cluster
-	helm repo add mongodb https://mongodb.github.io/helm-charts >/dev/null 2>&1 || true
-	helm repo update mongodb
-	kubectl create namespace $(EDC_NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
-	@if kubectl get crd mongodbcommunity.mongodbcommunity.mongodb.com >/dev/null 2>&1; then \
-		crds=false; else crds=true; fi; \
-	helm upgrade --install community-operator mongodb/community-operator \
-		--namespace $(EDC_NAMESPACE) \
-		--set community-operator-crds.enabled=$$crds \
 		--wait --timeout $(HELM_TIMEOUT)
 
 # Vault is NOT a prerequisite here - it's a required Helm chart dependency
@@ -354,12 +342,9 @@ deploy-core: charts-deps cluster-prereqs
 		$(CORE_INGRESS_SET) \
 		--wait --timeout $(HELM_TIMEOUT)
 
-# edcSystem.mongodb.members=1: the chart's own default (3, a real replica
-# set) is production sizing - each extra member is a full mongod pod, and
-# this single-node kind cluster is already tight on CPU with everything
-# else running (see the "Resource note" in docs/local-testing.md). A single
-# -member "replica set" is a normal, supported MongoDB topology for
-# dev/test, just without HA.
+# The dashboard (edcSystem) shares the connector's CNPG Postgres cluster via a
+# declaratively-provisioned Database/DatabaseRole - no MongoDB or extra database
+# operator, and no per-deploy database sizing flags needed.
 deploy-connector: charts-deps cluster-prereqs deploy-core
 	helm upgrade --install $(EDC_RELEASE) charts/connector \
 		--namespace $(EDC_NAMESPACE) --create-namespace \
@@ -368,8 +353,6 @@ deploy-connector: charts-deps cluster-prereqs deploy-core
 		--set identityHub.image.tag=$(IMAGE_TAG) \
 		--set edcSystem.enabled=true \
 		--set edcSystem.image.tag=$(IMAGE_TAG) \
-		--set edcSystem.mongodb.password=changeit \
-		--set edcSystem.mongodb.members=1 \
 		--set participantSeeder.enabled=true \
 		--set participantSeeder.image.tag=$(IMAGE_TAG) \
 		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \
@@ -386,7 +369,7 @@ helm-test-connector: deploy-connector
 
 # `make e2e-vc-transfer` only: participant-b, deployed the same way as
 # participant-a above but into its own release/namespace/hostname. No
-# edcSystem/dashboard/MongoDB (edcSystem.enabled=false) - not needed for the
+# edcSystem/dashboard (edcSystem.enabled=false) - not needed for the
 # asset-exchange test and the single-node kind cluster is already tight on
 # CPU with two full connector+identity-hub+vault stacks running (see the
 # "Resource note" in docs/local-testing.md).

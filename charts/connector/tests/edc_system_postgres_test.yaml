@@ -1,0 +1,64 @@
+suite: "edc-connector edcSystem shares the connector's CNPG Cluster"
+
+values:
+  - ../values/values.unittest.yaml
+
+release:
+  name: edc-connector
+
+set:
+  edcSystem.enabled: true
+
+tests:
+  - it: "Database targets the edc-connector's own Cluster, not a separate one"
+    template: templates/edcSystem/postgres.database.yaml
+    asserts:
+      - isKind:
+          of: Database
+      - equal:
+          path: spec.cluster.name
+          value: edc-connector
+      - equal:
+          path: spec.name
+          value: edcsystem
+      - equal:
+          path: spec.owner
+          value: edcsystem
+
+  - it: "DatabaseRole logs in and references the -db-credentials Secret"
+    template: templates/edcSystem/postgres.databaserole.yaml
+    asserts:
+      - isKind:
+          of: DatabaseRole
+      - equal:
+          path: spec.cluster.name
+          value: edc-connector
+      - equal:
+          path: spec.login
+          value: true
+      - equal:
+          path: spec.passwordSecret.name
+          value: edc-connector-edc-system-db-credentials
+
+  - it: "db-credentials Secret is basic-auth for the edcsystem role"
+    template: templates/edcSystem/postgres.secret.yaml
+    asserts:
+      - isKind:
+          of: Secret
+      - equal:
+          path: type
+          value: kubernetes.io/basic-auth
+      - equal:
+          path: stringData.username
+          value: edcsystem
+
+  - it: "config Secret points the app at the shared cluster's -rw service"
+    template: templates/edcSystem/secret.yaml
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: stringData.PGHOST
+          value: edc-connector-rw
+      - equal:
+          path: stringData.PGDATABASE
+          value: edcsystem

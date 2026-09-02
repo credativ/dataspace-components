@@ -526,13 +526,12 @@ edcSystem:
   additionalVars:
     DEBUG: "*"
 
-  mongodb:
-    username: edc-system
-    # Required. No default — set explicitly to avoid a shared, publicly known password.
-    password: ""
-    database: edc-system
-    version: 6.0.5
-    members: 3
+  # PostgreSQL is provisioned declaratively on the connector's shared CNPG
+  # cluster (see templates/edcSystem/postgres.*.yaml): a Database "edcsystem"
+  # + DatabaseRole "edcsystem" with a generated password in the
+  # <fullname>-db-credentials secret. No separate database instance or
+  # operator is required. Startup ordering is handled by the shared
+  # .Values.waitForDb init containers (same as identity-hub).
 
   serviceAccount:
     create: true
