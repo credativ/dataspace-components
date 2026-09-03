@@ -31,9 +31,16 @@ jobs:
           echo "chart=$CHART" >> "$GITHUB_OUTPUT"
 
       - run: helm dependency update charts/${{ steps.meta.outputs.chart }}
-      - run: helm package charts/${{ steps.meta.outputs.chart }}
+
+      - name: Package chart
+        run: helm package charts/${{ steps.meta.outputs.chart }} -d dist
 
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
 
-      - run: helm push ${{ steps.meta.outputs.chart }}-*.tgz oci://ghcr.io/credativ/dataspace-components/charts
+      - name: Push chart
+        # Push the packaged .tgz by directory glob rather than by name — the
+        # chart's Chart.yaml `name:` can differ from its directory (e.g.
+        # charts/connector packages as edc-connector-*.tgz). Exactly one chart
+        # is packaged per run, so dist/*.tgz is unambiguous.
+        run: helm push dist/*.tgz oci://ghcr.io/credativ/dataspace-components/charts
