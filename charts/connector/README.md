@@ -203,23 +203,21 @@ participants, credentials, DID documents).
 | `edcSystem.ingress.hostname` | `edc-system.local` | Dashboard hostname |
 | `edcSystem.ingress.subpath` | `""` | Dashboard path prefix |
 
-### Participant Seeder Dashboard (optional)
+### Participant Seeder (optional)
 
-An optional web UI for registering participants in the Identity Hub and requesting credentials.
+Registers the connector's DID as a participant in the Identity Hub and submits credential
+requests to the Issuer Service. The former web UI was removed and folded into the Dashboard
+(`edcSystem`); only the CLI seeding Job remains, run as a `post-install,post-upgrade` Helm hook.
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `participantSeeder.enabled` | `false` | Deploy the Participant Seeder dashboard |
-| `participantSeeder.ingress.enabled` | `false` | Enable Ingress for the dashboard |
-| `participantSeeder.ingress.hostname` | `""` | Hostname for the dashboard |
-| `participantSeeder.ingress.subpath` | `"/participant-seeder"` | Path prefix for the dashboard |
-| `participantSeeder.ingress.tls` | `true` | Enable TLS |
+| `participantSeeder.autoSeed.enabled` | `false` | Run the seeder once after install/upgrade via a Helm hook Job |
+| `participantSeeder.definitions.requests` | `[]` | Credential requests to submit; each entry is mounted as a JSON file |
 | `participantSeeder.issuerDID` | `""` | Override issuer DID (defaults to `edc.trustedIssuers`) |
-| `participantSeeder.dashboard.user` | `"admin"` | Login username |
-| `participantSeeder.dashboard.password` | `""` | Login password; leave empty to disable authentication |
-| `participantSeeder.dashboard.sessionSecret` | `""` | Secret for signing session cookies; a random key is generated per restart if unset |
+| `participantSeeder.ingress.hostname` | `""` | Override the hostname the seeder targets (falls back to `identityHub.ingress.hostname`) |
+| `participantSeeder.trustedCaCertPem` | `""` | Additional CA certificate the seeder should trust (e.g. self-signed test clusters) |
 
-See `docs/seeding.md` for usage.
+See [`docs/auto-seeding.md`](../../docs/auto-seeding.md) for usage.
 
 ## Minimal values.yaml Example
 

@@ -40,10 +40,10 @@
    Public API:     http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.hostname }}{{ .Values.services.public.path }}
 {{- end }}
 
-{{- if .Values.participantSeeder.enabled }}
+{{- if .Values.participantSeeder.autoSeed.enabled }}
 
-3. Participant Seeder is enabled. Check deployment and job status:
-   kubectl get deploy,job -n {{ .Release.Namespace }} -l "app.kubernetes.io/instance={{ .Release.Name }}"
+3. Participant Seeder auto-seeding is enabled. Check the seed job status:
+   kubectl get job -n {{ .Release.Namespace }} -l "app.kubernetes.io/instance={{ .Release.Name }}"
 {{- end }}
 
 # Vault is initialized automatically via the postStart lifecycle hook.

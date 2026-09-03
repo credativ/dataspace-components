@@ -609,7 +609,10 @@ edcSystem:
   affinity: {}
 
 participantSeeder:
-  # Set to true to deploy the participant-seeder dashboard alongside the connector
+  # Creates the seeder's config Secret / ServiceAccount even without auto-seeding
+  # (e.g. to run the CLI seeder manually against this connector). The former
+  # participant-seeder web UI was removed and folded into the Dashboard; the
+  # seeding Job is gated by autoSeed.enabled below, not this flag.
   enabled: false
 
   image:
@@ -653,20 +656,10 @@ participantSeeder:
     #       type: "FoobarCredential"
     #       id: "demo-credential-def-2"
 
-  replicaCount: 1
-
-  service:
-    type: ClusterIP
-    port: 8001
-
+  # Optional override for the hostname the seeder targets. Falls back to
+  # identityHub.ingress.hostname / ingress.hostname when left empty.
   ingress:
-    enabled: false
-    className: ""
     hostname: ""
-    subpath: "/participant-seeder"
-    tls: true
-    tlsCertificate: ""
-    annotations: {}
 
   # Override for ISSUER_DID if different from edc.trustedIssuers
   issuerDID: ""
@@ -676,15 +669,6 @@ participantSeeder:
     automount: false
     annotations: {}
     name: ""
-
-  # Dashboard authentication. Set password to enable login protection.
-  dashboard:
-    user: "admin"
-    # Leave empty to disable authentication (e.g. for local development).
-    password: ""
-    # Secret key for signing session cookies. A random key is generated on each
-    # pod start if unset, which invalidates sessions on restarts.
-    sessionSecret: ""
 
   podAnnotations: {}
   podLabels: {}
