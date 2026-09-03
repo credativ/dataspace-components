@@ -16,26 +16,26 @@ graph TB
         PRS["Provider Seeder"]
     end
 
-    subgraph Dashboard["Dashboard (Node.js · :3005)"]
-        DS["Express App"]
-        MDB[("MongoDB")]
-        DS --- MDB
+    subgraph Dashboard["Dashboard (TypeScript · :8080)"]
+        DS["React SPA + Fastify"]
+        PGD[("PostgreSQL<br/>(shared CNPG cluster)")]
+        DS --- PGD
     end
 
     subgraph DataspaceCore["Dataspace Core (once per dataspace)"]
-        ISS["Issuer Service\n(:9876)"]
+        ISS["Issuer Service<br/>(:9876)"]
         RS["Registration Service"]
     end
 
     subgraph Provider["Provider Connector (Java · :19191–19194)"]
         PC["Connector"]
-        IHP["Identity Hub\n(:19292–19295)"]
+        IHP["Identity Hub<br/>(:19292–19295)"]
         PC --- IHP
     end
 
     subgraph Consumer["Consumer Connector (Java · :29191–29194)"]
         CC["Connector"]
-        IHC["Identity Hub\n(:29292–29295)"]
+        IHC["Identity Hub<br/>(:29292–29295)"]
         CC --- IHC
     end
 
@@ -66,7 +66,7 @@ graph TB
 The project consists of four core areas:
 
 - **Connector** — Java-based dataspace connector (provider & consumer) with Identity Hub and Issuer Service
-- **Dashboard** — Node.js dashboard for managing assets, policies, contracts, and transfers
+- **Dashboard** — TypeScript dashboard (React SPA + Fastify backend, PostgreSQL) for managing assets, policies, contracts, and transfers
 - **Seeders** — Python tools to bootstrap issuer, participant, and provider configuration
 - **BaSyx** (optional, external installation) — AAS infrastructure including AAS Environment, Registry, Discovery Service, and Keycloak for OAuth2/RBAC
 
@@ -77,7 +77,7 @@ The project consists of four core areas:
 | Directory | Description |
 |---|---|
 | [`connector/`](connector/) | Java-based EDC connector (provider + consumer, Identity Hub, Issuer Service) |
-| [`dashboard/`](dashboard/) | Node.js dashboard (Express, MongoDB, EJS) |
+| [`dashboard/`](dashboard/) | TypeScript dashboard (React SPA + Fastify backend, PostgreSQL) |
 | [`seeders/`](seeders/) | Seeder tools (issuer, participant, provider) |
 | [`charts/`](charts/) | Kubernetes Helm charts for deployment |
 | [`docs/`](docs/) | Architecture, quick-start, and policy documentation |
@@ -88,8 +88,8 @@ The project consists of four core areas:
 ## Prerequisites
 
 - **Java 17+** and **Gradle** — to build the connector
-- **Node.js** — to run the dashboard
-- **MongoDB** — database for the dashboard
+- **Node.js 24+** — to build and run the dashboard
+- **PostgreSQL** — database for the dashboard (provisioned by CloudNativePG in Kubernetes)
 - **BaSyx installation** (optional) — externally operated: AAS Environment, AAS Registry, Submodel Registry, AAS Discovery, Keycloak — only required if you use the BaSyx integration
 
 ---
@@ -110,12 +110,14 @@ The dashboard provides a web-based interface for managing dataspace operations.
 
 ### Configuration
 
-Copy [`dashboard/.env.example`](dashboard/.env.example) to `dashboard/.env` and fill in real values:
+Copy [`dashboard/.env.example`](dashboard/.env.example) to `dashboard/.env` and fill in real values (in Kubernetes these are injected as environment variables from the chart, not from a `.env` file):
 
 | Variable | Description |
 |---|---|
-| `BASE_URL` | Base URL of the dashboard |
+| `PORT` | HTTP port (local default `3005`; the container image uses `8080`) |
 | `BASE_PATH` | URL prefix (e.g. `/edc-dashboard`) |
+| `SESSION_SECRET` | Secret for signing session cookies |
+| `DATABASE_URL` | PostgreSQL connection string (or set the individual `PG*` vars) |
 | `API_KEY` | API key for the connector management API |
 | `ASSET_URL` | Provider connector: asset management endpoint |
 | `POLICY_URL` | Provider connector: policy endpoint |
@@ -125,7 +127,8 @@ Copy [`dashboard/.env.example`](dashboard/.env.example) to `dashboard/.env` and 
 | `AGREEMENTS_URL` | Consumer connector: contract agreements endpoint |
 | `TRANSFER_PROCESS_URL` | Consumer connector: transfer process endpoint |
 | `TRANSFER_INFO_URL` | Consumer connector: EDR info endpoint |
-| `MONGODB_URI` | MongoDB connection string |
+| `BASYX_SERVER_URL` | Optional: BaSyx AAS server for the asset-creation form |
+| `INIT_USER_EMAIL` / `INIT_USER_PASSWORD` / `INIT_USER_NAME` | Initial admin user, created on first startup if no users exist |
 
 ---
 
@@ -198,6 +201,7 @@ Container images are published to `ghcr.io/credativ/dataspace-components/<compon
 
 | Resource | Description |
 |---|---|
+| [`docs/`](docs/README.md) | Documentation index (all guides, grouped by topic) |
 | [`docs/quick-start.md`](docs/quick-start.md) | Quick-start guide (Kubernetes & local) |
 | [`docs/local-testing.md`](docs/local-testing.md) | Local build/image/chart/e2e testing via `make` |
 | [`charts/README.md`](charts/README.md) | Kubernetes Helm deployment |
