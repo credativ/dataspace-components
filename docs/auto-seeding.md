@@ -152,7 +152,8 @@ participantSeeder:
 | Variable | Source |
 |---|---|
 | `PARTICIPANT_KEY` | `identityHub.superuserKey` |
-| `PARTICIPANT_DOMAIN` | derived from chart ingress values |
+| `PARTICIPANT_DOMAIN` | Identity Hub URL, derived from chart ingress values |
+| `PARTICIPANT_EDC_DOMAIN` | the connector's own public URL, derived from `ingress.hostname`/`ingress.subpath`/`ingress.tls` |
 | `PARTICIPANT_DID` | `edc.participent_id` or derived |
 | `ISSUER_DID` | `participantSeeder.issuerDID` or `edc.trustedIssuers` |
 

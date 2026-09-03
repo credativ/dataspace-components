@@ -359,7 +359,7 @@ boundary as `make e2e`).
 
 Opt-in, heavier sibling of `make e2e-vc` that closes its remaining gap: a
 second participant (`participant-b`, its own release/namespace/hostname,
-`edcSystem`/dashboard/MongoDB disabled to save resources — not needed for
+`edcSystem`/dashboard disabled to save resources — not needed for
 this test) and a real DSP **catalog → negotiation → transfer** between the
 two connectors against a synthetic in-cluster `HttpData` asset, under three
 ODRL policies. **Standalone, not layered on top of a prior `make e2e-vc`
@@ -451,7 +451,7 @@ flow against actual BaSyx-backed assets.
 - A **third full connector stack** (participant-b) on the same single-node
   `kind` cluster is a meaningfully heavier resource footprint than
   `make e2e-vc` — see the CPU "Resource note" above; disabling
-  `edcSystem` for participant-b (no dashboard/MongoDB) is a deliberate
+  `edcSystem` for participant-b (no dashboard) is a deliberate
   mitigation, not just a simplification.
 
 ### `make e2e-clean`

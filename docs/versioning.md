@@ -1,106 +1,97 @@
 # Versioning
 
-This document describes the versioning strategy for container images and Helm charts in this project.
-Both are built and published automatically by the GitLab CI pipeline on every commit.
+This document describes the versioning and release strategy for the container images and
+Helm charts in this project. Both are built and published by GitHub Actions workflows in
+[`.github/workflows/`](../.github/workflows/), triggered by pushing a git tag.
 
 ---
 
-## Container Image Tags
+## Container Images
 
-Every container image is tagged with a combination of three pieces of information:
+Container images are published to the GitHub Container Registry (GHCR) under
+`ghcr.io/credativ/dataspace-components/<image>`. Each publish workflow triggers on a
+component-specific git tag and pushes two tags per image: the git tag name
+(`github.ref_name`) and `latest`. Builds are multi-arch (`linux/amd64` + `linux/arm64`).
 
+| Image | Workflow | Triggering git tag |
+|-------|----------|--------------------|
+| `connector` | [`publish-connector.yml`](../.github/workflows/publish-connector.yml) | `connector-v*` |
+| `identity-hub` | `publish-connector.yml` | `connector-v*` |
+| `issuerservice` | `publish-connector.yml` | `connector-v*` |
+| `dashboard` | [`publish-dashboard.yml`](../.github/workflows/publish-dashboard.yml) | `dashboard-v*` |
+| `issuer-seeder` | [`publish-seeders.yml`](../.github/workflows/publish-seeders.yml) | `issuer-seeder-v*` |
+| `participant-seeder` | `publish-seeders.yml` | `participant-seeder-v*` |
+
+The three Java images (`connector`, `identity-hub`, `issuerservice`) are built from a single
+`connector-v*` tag; `dashboard` and each seeder have their own tag prefix.
+
+**Example — releasing the connector images:**
+
+```bash
+git tag connector-v0.14.1
+git push origin connector-v0.14.1
+# → ghcr.io/credativ/dataspace-components/connector:connector-v0.14.1
+#   ghcr.io/credativ/dataspace-components/connector:latest
+#   (same for identity-hub and issuerservice)
 ```
-<edc-version>-<branch>-<commit-sha>
-```
 
-| Component | Source | Example |
-|-----------|--------|---------|
-| `edc-version` | `edc` key in `connector/gradle/libs.versions.toml` | `0.14.1` |
-| `branch` | `$CI_COMMIT_REF_SLUG` (lowercase, slashes replaced with dashes) | `development` |
-| `commit-sha` | `$CI_COMMIT_SHORT_SHA` (7-character Git SHA) | `a1b2c3d` |
-
-**Example tags:**
-
-```
-registry.example.com/project/edc-connector:0.14.1-development-a1b2c3d
-registry.example.com/project/edc-connector:0.14.1-main-a1b2c3d
-registry.example.com/project/edc-connector:0.14.1-feat-my-feature-a1b2c3d
-```
-
-The following images are built and tagged with this scheme:
-
-- `edc-connector`
-- `identity-hub`
-- `issuerservice`
-- `edc-system`
-- `issuer-seeder`
-- `participant-seeder`
+The image tag is the literal git tag string (`github.ref_name`), so choose a tag name that
+carries the version you want to publish.
 
 ---
 
-## Helm Chart Versioning
+## Helm Charts
 
-Helm charts are packaged and pushed to the GitLab Container Registry as OCI artifacts after the
-container images have been built successfully.
+Helm charts are packaged and pushed to GHCR as OCI artifacts by
+[`publish-charts.yml`](../.github/workflows/publish-charts.yml), triggered by a
+`chart-<name>-v*` git tag. The chart directory is parsed from the tag (e.g.
+`chart-connector-v0.1.0` → `charts/connector`), then `helm package` uses the version from
+that chart's `Chart.yaml`.
 
-### Chart Version (`version`)
+### Chart Version (`version`) and Application Version (`appVersion`)
 
-The chart `version` field in `Chart.yaml` follows SemVer 2.0 with a pre-release suffix:
+Both are declared in each chart's `Chart.yaml` and changed intentionally by editing the file:
 
-```
-<base-version>-<branch>.<commit-sha>
-```
+| Field | Meaning | Current value |
+|-------|---------|---------------|
+| `version` | The Helm chart's own SemVer, bumped when chart templates/schema change | `0.1.0` |
+| `appVersion` | The packaged EDC version, used as the default image tag | `0.14.1` |
 
-The base version (e.g. `0.1.0`) is read from `Chart.yaml` at build time and only changes when
-chart templates or schema are intentionally updated.
-
-**Example:**
-
-```
-0.1.0-development.a1b2c3d
-```
-
-### Application Version (`appVersion`)
-
-The `appVersion` field is set to the container image tag for the given build:
-
-```
-0.14.1-development-a1b2c3d
-```
-
-This value is the single source of truth for which image version a chart revision deploys.
+The chart artifact is named after the chart's `Chart.yaml` `name:` field — note this differs
+from the directory name for the connector chart (directory `charts/connector`, chart name
+`edc-connector`).
 
 ### OCI Registry Location
 
-Charts are pushed to the same GitLab Container Registry used for images, under the `/charts` path:
+Charts are pushed under the `/charts` path in GHCR:
 
 ```
-oci://<registry>/<project-path>/charts/<chart-name>:<chart-version>
+oci://ghcr.io/credativ/dataspace-components/charts/<chart-name>:<version>
+# e.g. oci://ghcr.io/credativ/dataspace-components/charts/edc-connector:0.1.0
+#      oci://ghcr.io/credativ/dataspace-components/charts/dataspace-core:0.1.0
 ```
 
 ---
 
 ## Image Tags Derived from appVersion
 
-The Helm chart templates derive the container image tag directly from `.Chart.AppVersion`:
+The chart templates derive each container image tag from `.Chart.AppVersion` by default:
 
 ```yaml
 image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
 ```
 
-This means no explicit image tag needs to be set during deployment. The tag is embedded in the
-chart itself and consistent across all images in a given chart release.
-
-To override the tag for a specific component (e.g. for local development), set `image.tag` in
-your values:
+So no explicit image tag needs to be set during deployment — the tag defaults to the chart's
+`appVersion`. To override the tag for a specific component (e.g. for local development or to
+pin a specific published image tag), set `image.tag` in your values:
 
 ```yaml
 image:
-  tag: "0.14.1-development-a1b2c3d"
+  tag: "connector-v0.14.1"
 ```
 
-Note: the `nginx` image used by the `dataspace-core` chart for DID document serving is a
-third-party image and retains an explicit fixed tag in `values.yaml` independent of `appVersion`.
+The same `image.tag` override exists for `identityHub`, `edcSystem` (the dashboard), and
+`participantSeeder` in the connector chart.
 
 ---
 
@@ -110,31 +101,26 @@ Pull and install a chart directly from the OCI registry using the chart version:
 
 ```bash
 helm upgrade --install my-connector \
-  oci://<registry>/<project-path>/charts/connector \
-  --version 0.1.0-development.a1b2c3d \
+  oci://ghcr.io/credativ/dataspace-components/charts/edc-connector \
+  --version 0.1.0 \
   -f my-values.yaml
 ```
 
-Because the image tag is derived from `appVersion`, no `--set image.tag=...` is required.
+Because the image tag defaults to `appVersion`, no `--set image.tag=...` is required unless you
+want to deploy a different image than the one the chart's `appVersion` points at.
 
 ---
 
 ## Finding Available Versions
 
-List all published chart versions (including pre-releases):
+Inspect the metadata of a chart version without installing it:
 
 ```bash
-helm search repo <alias>/edc-connector --devel --versions
-```
-
-Inspect the metadata of a specific chart version without installing it:
-
-```bash
-helm show chart oci://<registry>/<project-path>/charts/connector --version 0.1.0-development.a1b2c3d
+helm show chart oci://ghcr.io/credativ/dataspace-components/charts/edc-connector --version 0.1.0
 ```
 
 Pull the chart locally:
 
 ```bash
-helm pull oci://<registry>/<project-path>/charts/connector --version 0.1.0-development.a1b2c3d
+helm pull oci://ghcr.io/credativ/dataspace-components/charts/edc-connector --version 0.1.0
 ```

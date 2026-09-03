@@ -1,8 +1,8 @@
-# Seeding Dashboards
+# Issuer Seeder Dashboard
 
-The Dataspace provides two browser-based dashboards that allow administrators to configure the Issuer Service and IdentityHub instances without directly accessing the REST APIs.
+The Dataspace provides a browser-based Issuer Seeder Dashboard that lets administrators configure the Issuer Service without directly accessing its REST APIs.
 
-## Issuer Seeder Dashboard
+> **Note:** A companion Participant Seeder web UI used to exist alongside the EDC Connector. It is no longer deployed (the chart wiring was removed); its functionality now lives in the main [Dashboard](../dashboard) (see [`docs/dashboard/init-user.md`](dashboard/init-user.md)). Participant seeding at deploy time is handled by the auto-seeding Job — see [`docs/auto-seeding.md`](auto-seeding.md).
 
 The Issuer Seeder Dashboard runs as a dedicated container alongside the Issuer Service (in the `dataspace-core` chart) and provides a web UI for managing the Issuer Service.
 
@@ -37,51 +37,6 @@ The dashboard supports optional session-based authentication. Set a password to 
 
 ```yaml
 issuerSeeder:
-  dashboard:
-    user: "admin"          # login username (default: "admin")
-    password: "changeit"   # leave empty to disable authentication
-    sessionSecret: ""      # optional: fixed secret for cookie signing (random per restart if unset)
-```
-
-When `password` is empty, authentication is disabled and the dashboard is accessible without logging in. The session expires after 24 hours.
-
----
-
-## Participant Seeder Dashboard
-
-The Participant Seeder Dashboard runs alongside the EDC Connector (in the `edc-connector` chart) and provides a web UI for managing a connector's IdentityHub instance.
-
-### Features
-
-- **Configuration** — Set the participant domain, API key, participant DID, and issuer DID; values are pre-filled from environment variables.
-- **Participants** — Create, list, and delete participant entries in the IdentityHub.
-- **Credentials** — View issued credentials for a participant and request new credentials from the issuer (including placeholder substitution for DIDs and domain).
-- **DID Documents** — Query DID documents and update service endpoints.
-- **Local Request Files** — Save and reuse credential request templates as JSON files.
-
-### Enabling (Helm)
-
-```yaml
-# charts/connector/values.yaml
-participantSeeder:
-  enabled: true
-  ingress:
-    enabled: true
-    hostname: "my-connector.example.com"
-    subpath: "/participant-seeder"
-    tls: true
-  # Optional: override issuer DID if different from edc.trustedIssuers
-  issuerDID: "did:web:issuer.example.com"
-```
-
-The dashboard is then available at `https://<hostname>/participant-seeder`.
-
-### Authentication
-
-The dashboard supports optional session-based authentication. Set a password to enable a login form that protects all pages and API endpoints:
-
-```yaml
-participantSeeder:
   dashboard:
     user: "admin"          # login username (default: "admin")
     password: "changeit"   # leave empty to disable authentication

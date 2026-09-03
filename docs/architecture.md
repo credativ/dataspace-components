@@ -11,23 +11,23 @@ All components and their internal structure.
 ```mermaid
 graph TB
     subgraph Seeders["Initialization Scripts (Python, zero-dependency)"]
-        IS_S["issuer_seeder\nSets up credential definitions\n& trusted issuers"]
-        PS["participant_seeder\nRegisters participants\nin Identity Hub"]
-        PRS["provider_seeder\nSeeds assets, policies,\ncontract definitions"]
+        IS_S["issuer_seeder<br/>Sets up credential definitions<br/>& trusted issuers"]
+        PS["participant_seeder<br/>Registers participants<br/>in Identity Hub"]
+        PRS["provider_seeder<br/>Seeds assets, policies,<br/>contract definitions"]
     end
 
     subgraph Dashboard["Dashboard"]
-        DS["Fastify + React SPA\n(TypeScript, Node.js 24, Port 8080)"]
-        PGD[("PostgreSQL\n(Drizzle ORM,\nshared CNPG cluster)")]
-        Auth["Session auth\n(bcrypt, PG-backed sessions)"]
+        DS["Fastify + React SPA<br/>(TypeScript, Node.js 24, Port 8080)"]
+        PGD[("PostgreSQL<br/>(Drizzle ORM,<br/>shared CNPG cluster)")]
+        Auth["Session auth<br/>(bcrypt, PG-backed sessions)"]
         DS --- PGD
         DS --- Auth
     end
 
     subgraph DataspaceCore["Dataspace Core — one instance per dataspace"]
         subgraph IssuerSvc["Issuer Service (:9876)"]
-            ISS["Eclipse EDC runtime\nwith superuser-seed extension"]
-            ISDB[("PostgreSQL\n(credential definitions\n& attestations)")]
+            ISS["Eclipse EDC runtime<br/>Extensions: superuser-seed,<br/>request-body-capture"]
+            ISDB[("PostgreSQL<br/>(credential definitions<br/>& attestations)")]
             ISS --- ISDB
         end
         RS["Registration Service"]
@@ -36,12 +36,14 @@ graph TB
     subgraph ProviderNS["Provider Participant"]
         subgraph PC_box["EDC Connector (Ports 19191–19194, 19291)"]
             PC["Eclipse EDC runtime"]
-            PC_ext["Extensions:\n· dcp-impl (VC policy evaluation)\n· dsp-bearer-token-compat\n· contract-negotiation-scope-compat\n· mtls-client-cert\n· did-example-resolver\n· request-body-capture"]
+            PC_ext["Extensions:<br/>· dcp-impl (VC policy evaluation)<br/>· did-policy (HolderIdentifier policy)<br/>· dsp-bearer-token-compat<br/>· did-example-resolver<br/>· request-body-capture"]
             PC --- PC_ext
         end
         subgraph IHP_box["Identity Hub (Ports 19292–19295)"]
-            IHP["Eclipse EDC\nIdentity Hub"]
-            VaultP[("HashiCorp Vault\n(keys & secrets)")]
+            IHP["Eclipse EDC<br/>Identity Hub"]
+            IHP_ext["Extensions:<br/>· superuser-seed<br/>· did-example-resolver<br/>· request-body-capture<br/>· contract-negotiation-scope-compat"]
+            VaultP[("HashiCorp Vault<br/>(keys & secrets)")]
+            IHP --- IHP_ext
             IHP --- VaultP
         end
         PC --- IHP
@@ -50,19 +52,21 @@ graph TB
     subgraph ConsumerNS["Consumer Participant"]
         subgraph CC_box["EDC Connector (Ports 29191–29194, 29291)"]
             CC["Eclipse EDC runtime"]
-            CC_ext["Extensions:\n· dcp-impl (VC policy evaluation)\n· dsp-bearer-token-compat\n· contract-negotiation-scope-compat\n· mtls-client-cert\n· did-example-resolver\n· request-body-capture"]
+            CC_ext["Extensions:<br/>· dcp-impl (VC policy evaluation)<br/>· did-policy (HolderIdentifier policy)<br/>· dsp-bearer-token-compat<br/>· did-example-resolver<br/>· request-body-capture"]
             CC --- CC_ext
         end
         subgraph IHC_box["Identity Hub (Ports 29292–29295)"]
-            IHC["Eclipse EDC\nIdentity Hub"]
-            VaultC[("HashiCorp Vault\n(keys & secrets)")]
+            IHC["Eclipse EDC<br/>Identity Hub"]
+            IHC_ext["Extensions:<br/>· superuser-seed<br/>· did-example-resolver<br/>· request-body-capture<br/>· contract-negotiation-scope-compat"]
+            VaultC[("HashiCorp Vault<br/>(keys & secrets)")]
+            IHC --- IHC_ext
             IHC --- VaultC
         end
         CC --- IHC
     end
 
     subgraph BaSyx["BaSyx Infrastructure — external"]
-        KC["Keycloak :9097\n(OAuth2 / RBAC)"]
+        KC["Keycloak :9097<br/>(OAuth2 / RBAC)"]
         AAS["AAS Environment :8081"]
         REG["AAS Registry :8082"]
         SREG["Submodel Registry :8083"]
@@ -71,32 +75,32 @@ graph TB
     end
 
     subgraph Observability["Observability (optional)"]
-        OTEL["OpenTelemetry Agent\n(auto-instrumentation)"]
-        Jaeger["Jaeger\n(distributed tracing)"]
+        OTEL["OpenTelemetry Agent<br/>(auto-instrumentation)"]
+        Jaeger["Jaeger<br/>(distributed tracing)"]
         OTEL --> Jaeger
     end
 
     %% User interactions
     User(["Browser / User"]) -->|"HTTP"| DS
-    DS -->|"Management API\n(x-api-key)"| PC
-    DS -->|"Management API\n(x-api-key)"| CC
+    DS -->|"Management API<br/>(x-api-key)"| PC
+    DS -->|"Management API<br/>(x-api-key)"| CC
 
     %% Seeding
-    IS_S -->|"POST credential defs\n& trusted issuers"| ISS
-    PS -->|"POST participant\n& push VCs"| IHP
-    PS -->|"POST participant\n& push VCs"| IHC
-    PRS -->|"POST assets, policies,\ncontract definitions"| PC
+    IS_S -->|"POST credential defs<br/>& trusted issuers"| ISS
+    PS -->|"POST participant<br/>& push VCs"| IHP
+    PS -->|"POST participant<br/>& push VCs"| IHC
+    PRS -->|"POST assets, policies,<br/>contract definitions"| PC
 
     %% DSP
-    PC <-->|"Dataspace Protocol (DSP)\nHTTPS"| CC
+    PC <-->|"Dataspace Protocol (DSP)<br/>HTTPS"| CC
 
     %% DCP (VC exchange)
     PC -->|"DCP: request VCs"| IHC
     CC -->|"DCP: request VCs"| IHP
 
     %% VC issuance
-    ISS -->|"issues VCs\n(MembershipCredential)"| IHP
-    ISS -->|"issues VCs\n(MembershipCredential)"| IHC
+    ISS -->|"issues VCs<br/>(MembershipCredential)"| IHP
+    ISS -->|"issues VCs<br/>(MembershipCredential)"| IHC
 
     %% BaSyx access
     PC -->|"mTLS · OAuth2 token"| AAS
@@ -227,15 +231,15 @@ Production deployment via Helm charts on Kubernetes.
 graph TB
     subgraph Cluster["Kubernetes Cluster"]
         subgraph cnpg["Namespace: cnpg-system"]
-            CNPG["CloudNativePG Operator\n(manages all PostgreSQL clusters)"]
+            CNPG["CloudNativePG Operator<br/>(manages all PostgreSQL clusters)"]
         end
 
-        subgraph core["Namespace: aas-dataspace-*-core\n(Dataspace Core — one per dataspace)"]
-            ISS_pod["Issuer Service Pod\n(image: dataspace-components/issuerservice)"]
+        subgraph core["Namespace: aas-dataspace-*-core<br/>(Dataspace Core — one per dataspace)"]
+            ISS_pod["Issuer Service Pod<br/>(image: dataspace-components/issuerservice)"]
             ISS_svc["Service (ClusterIP)"]
-            ISS_ing["Ingress\n(did:web endpoint)"]
-            ISS_pg["PostgreSQL Cluster\n(CloudNativePG)"]
-            ISS_vault["HashiCorp Vault\n(issuer keys)"]
+            ISS_ing["Ingress<br/>(did:web endpoint)"]
+            ISS_pg["PostgreSQL Cluster<br/>(CloudNativePG)"]
+            ISS_vault["HashiCorp Vault<br/>(issuer keys)"]
             ISS_pod --- ISS_svc
             ISS_svc --- ISS_ing
             ISS_pod --- ISS_pg
@@ -243,26 +247,26 @@ graph TB
             CNPG -.->|"manages"| ISS_pg
         end
 
-        subgraph participant["Namespace: aas-dataspace-*-{participant}\n(per dataspace participant)"]
+        subgraph participant["Namespace: aas-dataspace-*-{participant}<br/>(per dataspace participant)"]
             subgraph edc_deploy["EDC Connector Deployment"]
-                EDC_pod["EDC Connector Pod\n(image: dataspace-components/connector)"]
-                EDC_svc["Services:\n· API :19191\n· Management :19193\n· Protocol :19194\n· Public :19291"]
-                EDC_ing["Ingress\n(management + protocol)"]
+                EDC_pod["EDC Connector Pod<br/>(image: dataspace-components/connector)"]
+                EDC_svc["Services:<br/>· API :19191<br/>· Management :19193<br/>· Protocol :19194<br/>· Public :19291"]
+                EDC_ing["Ingress<br/>(management + protocol)"]
                 EDC_pod --- EDC_svc
                 EDC_svc --- EDC_ing
             end
 
             subgraph ih_deploy["Identity Hub Deployment"]
-                IH_pod["Identity Hub Pod\n(image: dataspace-components/connector)"]
-                IH_svc["Services:\n· API :19292\n· Management :19294\n· Identity API :19295"]
-                IH_ing["Ingress\n(did:web endpoint)"]
+                IH_pod["Identity Hub Pod<br/>(image: dataspace-components/connector)"]
+                IH_svc["Services:<br/>· API :19292<br/>· Management :19294<br/>· Identity API :19295"]
+                IH_ing["Ingress<br/>(did:web endpoint)"]
                 IH_pod --- IH_svc
                 IH_svc --- IH_ing
             end
 
-            Vault_inst["HashiCorp Vault\n(participant keys & secrets)"]
-            CNPG_inst[("Shared CNPG Cluster\n(identityhub + edcsystem DBs)")]
-            EDC_sys["Dashboard Pod\n(Fastify + SPA, Port 8080)"]
+            Vault_inst["HashiCorp Vault<br/>(participant keys & secrets)"]
+            CNPG_inst[("Shared CNPG Cluster<br/>(identityhub + edcsystem DBs)")]
+            EDC_sys["Dashboard Pod<br/>(Fastify + SPA, Port 8080)"]
             EDC_sys_svc["Service + Ingress"]
 
             EDC_pod --- IH_pod
@@ -275,16 +279,16 @@ graph TB
         end
 
         subgraph otel_ns["Namespace: observability (optional)"]
-            Jaeger_pod["Jaeger\n(distributed tracing)"]
+            Jaeger_pod["Jaeger<br/>(distributed tracing)"]
             OTEL_col["OpenTelemetry Collector"]
             OTEL_col --> Jaeger_pod
         end
     end
 
     subgraph External["External Services"]
-        KC_ext["Keycloak\n(OAuth2 / RBAC)"]
-        AAS_ext["BaSyx AAS Stack\n(AAS Env, Registry,\nSubmodel Registry,\nDiscovery)"]
-        Registry["Container Registry\n(ghcr.io/credativ/dataspace-components)"]
+        KC_ext["Keycloak<br/>(OAuth2 / RBAC)"]
+        AAS_ext["BaSyx AAS Stack<br/>(AAS Env, Registry,<br/>Submodel Registry,<br/>Discovery)"]
+        Registry["Container Registry<br/>(ghcr.io/credativ/dataspace-components)"]
     end
 
     EDC_pod -.->|"pull images"| Registry
@@ -303,44 +307,33 @@ graph TB
 
 ## 5. CI/CD Pipeline
 
-GitLab CI/CD pipeline stages for building and packaging all components.
+GitHub Actions workflows in `.github/workflows/`. Two categories: **CI** workflows run on
+every push / pull request to `main`; **publish** workflows run on a component-specific git
+tag and push images/charts to GHCR (see [`docs/versioning.md`](versioning.md)).
 
 ```mermaid
 graph LR
-    subgraph build["Stage: build"]
-        B1["build:connector\n(Gradle)"]
-        B2["build:issuerservice\n(Gradle)"]
-        B3["build:identity-hub\n(Gradle)"]
+    subgraph ci["CI — on push / PR to main"]
+        CI1["ci-connector<br/>(gradle build + e2e tests)"]
+        CI2["ci-dashboard<br/>(npm ci + npm audit)"]
+        CI3["ci-seeders<br/>(pip install + compileall)"]
+        CI4["ci-charts<br/>(ct lint + required-values<br/>+ helm-unittest)"]
+        CI5["secret-scan<br/>(gitleaks)"]
     end
 
-    subgraph package["Stage: package"]
-        P1["package:connector\n(Docker BuildKit\namd64 + arm64)"]
-        P2["package:issuerservice\n(Docker BuildKit\namd64 + arm64)"]
-        P3["package:identity-hub\n(Docker BuildKit\namd64 + arm64)"]
+    subgraph publish["Publish — on git tag → GHCR"]
+        PB1["publish-connector<br/>tag: connector-v*<br/>→ connector, identity-hub,<br/>issuerservice"]
+        PB2["publish-dashboard<br/>tag: dashboard-v*<br/>→ dashboard"]
+        PB3["publish-seeders<br/>tag: issuer-seeder-v* /<br/>participant-seeder-v*<br/>→ seeder images"]
+        PB4["publish-charts<br/>tag: chart-*-v*<br/>→ OCI charts"]
     end
 
-    subgraph test_stage["Stage: test"]
-        T1["helm unittest\n(dataspace-core)"]
-        T2["helm unittest\n(edc-connector)"]
-        T3["test:required-values\n(fail-fast validation)"]
-    end
+    Reg["ghcr.io/credativ/<br/>dataspace-components"]
 
-    subgraph chart_stage["Stage: chart"]
-        C1["chart:lint\n(helm lint)"]
-        C2["chart:package\n(helm package)"]
-        C3["chart:push\n(OCI registry)"]
-    end
+    PB1 -->|"docker buildx<br/>amd64 + arm64"| Reg
+    PB2 -->|"docker buildx<br/>amd64 + arm64"| Reg
+    PB3 -->|"docker buildx<br/>amd64 + arm64"| Reg
+    PB4 -->|"helm push (OCI)"| Reg
 
-    B1 --> P1
-    B2 --> P2
-    B3 --> P3
-    P1 --> T1
-    P2 --> T1
-    P3 --> T1
-    T1 --> C1
-    T2 --> C1
-    T3 --> C1
-    C1 --> C2 --> C3
-
-    Note1["Image tag:\n{edc-version}-{branch}-{commit-sha}"]
+    Note1["Image tag = git tag name (github.ref_name) + latest"]
 ```

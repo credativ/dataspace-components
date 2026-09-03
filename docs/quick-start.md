@@ -15,18 +15,15 @@ From zero to the first data transfer via Kubernetes.
 
 ## 1. Install Cluster Operators
 
-Install CloudNativePG (PostgreSQL) and the MongoDB Community Operator once per cluster:
+Install CloudNativePG (PostgreSQL) once per cluster. All components — the EDC
+runtimes, the Identity Hub, the Issuer Service, and the Dashboard — are backed by
+PostgreSQL clusters provisioned by CloudNativePG:
 
 ```bash
 # CloudNativePG
 helm upgrade --install cnpg \
   --namespace cnpg-system --create-namespace \
   cnpg/cloudnative-pg
-
-# MongoDB Operator (per namespace — CRDs only once)
-helm upgrade --install community-operator mongodb/community-operator \
-  --namespace <participant-namespace> \
-  --set community-operator-crds.enabled=false
 ```
 
 ## 2. Deploy Dataspace Core
@@ -111,7 +108,9 @@ participantSeeder:
 
 ## 4. Deploy the Dashboard
 
-The dashboard is deployed as part of the `connector` chart (see `edcSystem` values above):
+The dashboard is deployed as part of the `connector` chart. It is configured under the
+`edcSystem.*` Helm values (below), runs from the `dashboard` image, and stores its data in a
+dedicated `edcsystem` database on the connector's shared CloudNativePG cluster:
 
 ```bash
 cd charts/connector
@@ -131,7 +130,9 @@ edcSystem:
     password: changeme
 ```
 
-The initial admin user is created automatically on first startup (only if MongoDB is empty).
+The initial admin user is created automatically on first startup (only if the
+dashboard's `users` table in PostgreSQL is empty). See
+[`docs/dashboard/init-user.md`](dashboard/init-user.md) for details.
 
 ## 5. Verify the Deployment
 
@@ -160,9 +161,9 @@ After a successful deployment and seeding:
 
 | Problem | Cause | Solution |
 |---|---|---|
-| Contract negotiation fails | MembershipCredential missing in Identity Hub | Re-run the participant seeder: `python3 initialize_participant.py --sync` |
+| Contract negotiation fails | MembershipCredential missing in Identity Hub | Re-run the participant seeder Job: delete it and `helm upgrade` (see [auto-seeding.md](auto-seeding.md#force-re-run-without-upgrade)) |
 | Seeding job fails (K8s) | Issuer Service not yet ready | Check `kubectl logs -l app.kubernetes.io/component=seed-job`, restart the job after resolving |
-| Dashboard shows no assets | Wrong `ASSET_URL` or API key | Check `.env` or Helm values; inspect provider connector logs |
-| OAuth2 error during transfer | Wrong Keycloak client secret | Fix `edc.oauth.clientSecretKey` / `oauth2Token` in the Helm chart |
+| Dashboard shows no assets | Wrong `ASSET_URL` or API key | Check the dashboard's env vars / `edcSystem` Helm values; inspect provider connector logs |
+| OAuth2 error during transfer | Wrong Keycloak client secret | Fix `edc.oauth2Token` (the Keycloak client secret) in the Helm chart |
 
 Further documentation: [`docs/architecture.md`](architecture.md) · [`docs/edc-policies.md`](edc-policies.md) · [`docs/auto-seeding.md`](auto-seeding.md)

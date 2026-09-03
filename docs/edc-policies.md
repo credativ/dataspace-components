@@ -16,7 +16,7 @@ IssuerService ──► issues VCs ──► IdentityHub (stores VCs)
                                AtomicConstraints against VCs
 ```
 
-Policies in EDC are based on [ODRL (Open Digital Rights Language)](https://www.w3.org/TR/odrl-model/). Evaluation is performed by registered `AtomicConstraintRuleFunction` implementations in the `dcp-impl` extension.
+Policies in EDC are based on [ODRL (Open Digital Rights Language)](https://www.w3.org/TR/odrl-model/). Evaluation is performed by registered `AtomicConstraintRuleFunction` implementations in the `dcp-impl` extension (`MembershipCredential`, `DataAccess.level`) and the `did-policy` extension (`HolderIdentifier`).
 
 Further official documentation:
 

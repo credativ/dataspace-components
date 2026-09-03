@@ -1,0 +1,46 @@
+# Documentation
+
+Documentation for the dataspace-components platform. Start with the quick-start, then dive into
+the topic you need.
+
+## Getting started
+
+| Document | What it covers |
+|---|---|
+| [quick-start.md](quick-start.md) | From zero to the first data transfer on Kubernetes |
+| [local-testing.md](local-testing.md) | Building images and running charts/e2e locally via the `Makefile` |
+
+## Concepts & architecture
+
+| Document | What it covers |
+|---|---|
+| [architecture.md](architecture.md) | Component, data-transfer, VC-issuance, Kubernetes, and CI/CD diagrams |
+| [edc-policies.md](edc-policies.md) | Available policy constraints and ready-to-use ODRL examples |
+
+## Seeding
+
+| Document | What it covers |
+|---|---|
+| [auto-seeding.md](auto-seeding.md) | Issuer/participant auto-seeding via Helm hook Jobs |
+| [seeding.md](seeding.md) | The Issuer Seeder Dashboard web UI |
+
+## Dashboard
+
+| Document | What it covers |
+|---|---|
+| [dashboard/init-user.md](dashboard/init-user.md) | How the dashboard seeds the initial admin user |
+
+## Interoperability & compatibility
+
+| Document | What it covers |
+|---|---|
+| [dsp-bearer-token-compat.md](dsp-bearer-token-compat.md) | Bearer-token compatibility with older Tractus-X connectors |
+| [contract-negotiation-scope-compat.md](contract-negotiation-scope-compat.md) | Scope-namespace compatibility for Tractus-X consumers |
+| [vc-revocation.md](vc-revocation.md) | The VC revocation-checking gap and ecosystem comparison |
+
+## Operations
+
+| Document | What it covers |
+|---|---|
+| [versioning.md](versioning.md) | Image and Helm chart versioning / release scheme |
+| [telemetry/tracing.md](telemetry/tracing.md) | Distributed tracing (OpenTelemetry + Jaeger) |
