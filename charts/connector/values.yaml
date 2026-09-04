@@ -637,24 +637,12 @@ participantSeeder:
   # JSON file and mounted into the seeder container at /app/definitions/requests/.
   definitions:
     requests: []
-    # - holderPid: "credential-request-1"
+    # - holderPid: "membership-credential-request"
     #   issuerDid: "${ISSUER_DID}"
     #   credentials:
     #     - format: "VC1_0_JWT"
     #       type: "MembershipCredential"
     #       id: "membership-credential-def"
-    # - holderPid: "credential-request-2"
-    #   issuerDid: "${ISSUER_DID}"
-    #   credentials:
-    #     - format: "VC1_0_JWT"
-    #       type: "DemoCredential"
-    #       id: "demo-credential-def-1"
-    # - holderPid: "credential-request-3"
-    #   issuerDid: "${ISSUER_DID}"
-    #   credentials:
-    #     - format: "VC1_0_JWT"
-    #       type: "FoobarCredential"
-    #       id: "demo-credential-def-2"
 
   # Optional override for the hostname the seeder targets. Falls back to
   # identityHub.ingress.hostname / ingress.hostname when left empty.

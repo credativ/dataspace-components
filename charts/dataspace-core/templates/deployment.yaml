@@ -69,23 +69,6 @@ spec:
                 secretKeyRef:
                   name: {{ include "dataspace-core.fullname" . }}-app
                   key: password
-            # even though we have a default data source, we need a named datasource for the DatabaseAttestationSource, because
-            # that is configured in the AttestationDefinition
-            - name: EDC_DATASOURCE_MEMBERSHIP_URL
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "dataspace-core.fullname" . }}-app
-                  key: jdbc-uri
-            - name: EDC_DATASOURCE_MEMBERSHIP_USER
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "dataspace-core.fullname" . }}-app
-                  key: user
-            - name: EDC_DATASOURCE_MEMBERSHIP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "dataspace-core.fullname" . }}-app
-                  key: password
             - name: EDC_VAULT_HASHICORP_TOKEN
               valueFrom:
                 secretKeyRef:

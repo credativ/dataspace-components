@@ -13,22 +13,5 @@ spec:
   bootstrap:
     initdb:
       database: edc
-      postInitApplicationSQL:
-        - SET ROLE to edc;
-        - |
-          create table if not exists membership_attestations
-          (
-              membership_type       integer   default 0,
-              holder_id             varchar                             not null,
-              membership_start_date timestamp default now()             not null,
-              id                    varchar   default gen_random_uuid() not null
-                  constraint attestations_pk
-                      primary key
-          );
-        - create unique index if not exists membership_attestation_holder_id_uindex on membership_attestations (holder_id);
-        {{- range .Values.database.initialMemberships }}
-        - INSERT INTO membership_attestations (membership_type, holder_id) VALUES ({{ .membershipType }}, '{{ .holderDid }}');
-        {{- end }}
-        - ALTER TABLE membership_attestations OWNER TO edc;
       # secret:
       #   name: {{ include "dataspace-core.fullname" . }}-database-credentials

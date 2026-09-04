@@ -16,7 +16,7 @@ issuerSeeder:
         name: "e2e participant-b"
     attestations:
       - id: "e2e-membership-attestation"
-        attestationType: "demo"
+        attestationType: "membership"
         configuration: {}
     credentials:
       - id: "e2e-membership-credential-def"
@@ -25,13 +25,13 @@ issuerSeeder:
           - "e2e-membership-attestation"
         jsonSchema: "{}"
         jsonSchemaUrl: ""
-        # The "demo" attestation source (DemoAttestationSource.java) always
-        # returns participant.name/onboarding.signedDocuments - at least one
-        # mapping into credentialSubject is required, or issuance fails with
-        # "Missing credentialSubject in claims" (IssuanceProcessManagerImpl).
+        # The "membership" attestation source (MembershipAttestationSource.java)
+        # returns holderIdentifier = the holder's DID - at least one mapping into
+        # credentialSubject is required, or issuance fails with "Missing
+        # credentialSubject in claims" (IssuanceProcessManagerImpl).
         mappings:
-          - input: "participant.name"
-            output: "credentialSubject.participant_name"
+          - input: "holderIdentifier"
+            output: "credentialSubject.holderIdentifier"
             required: true
         rules: []
         format: "VC1_0_JWT"

@@ -101,16 +101,11 @@ The issuer DID is derived as `did:web:<ingress.hostname>:<issuerservice.didSubpa
 |-------|---------|-------------|
 | `database.instances` | `1` | Number of PostgreSQL replicas |
 | `database.storage.size` | `10Gi` | PVC size per instance |
-| `database.initialMemberships` | `[]` | Membership records seeded on first install |
 
-Example membership seed:
-
-```yaml
-database:
-  initialMemberships:
-    - membershipType: 1
-      holderDid: "did:web:example.com:participant"
-```
+Membership is not backed by a database table. The `membership` attestation source
+derives the `holderIdentifier` claim (the holder's DID) directly at issuance time, so
+issuing a `MembershipCredential` to a holder is what makes it a member — no per-holder
+seed data is required.
 
 ### Vault
 

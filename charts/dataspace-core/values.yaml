@@ -242,12 +242,6 @@ database:
   storage:
     # Volume size per instance
     size: 10Gi
-  # Initial membership records to seed after DB creation
-  # Example:
-  # initialMemberships:
-  #   - membershipType: 1
-  #     holderDid: "did:web:example.com%3A7083:consumer"
-  initialMemberships: []
 
 # Blocks the issuerservice container from starting until its CNPG Postgres
 # Cluster's "-rw" Service accepts connections, avoiding a hard crash (EDC's
@@ -306,56 +300,17 @@ issuerSeeder:
     #   holderId: "did:web:example.com:participant-b"
     #   name: "did:web:example.com:participant-b"
     attestations: []
-    # - id: "demo-attestation-def-1"
-    #   attestationType: "demo"
+    # - id: "membership-attestation-def"
+    #   attestationType: "membership"
     #   configuration: {}
-    # - id: "db-attestation-def-1"
-    #   attestationType: "database"
-    #   configuration:
-    #     tableName: "membership_attestations"
-    #     dataSourceName: "membership"
-    #     idColumn: "holder_id"
     credentials: []
-    # - id: "demo-credential-def-1"
-    #   credentialType: "DemoCredential"
-    #   attestations: ["demo-attestation-def-1"]
-    #   jsonSchema: "{}"
-    #   jsonSchemaUrl: "https://example.com/schema/demo-credential.json"
-    #   mappings:
-    #     - input: "participant.name"
-    #       output: "credentialSubject.participant_name"
-    #       required: true
-    #   rules: []
-    #   format: "VC1_0_JWT"
-    #   validity: 31536000
-    # - id: "demo-credential-def-2"
-    #   credentialType: "FoobarCredential"
-    #   attestations: ["db-attestation-def-1"]
-    #   jsonSchema: "{}"
-    #   jsonSchemaUrl: "https://example.com/schema/demo-credential.json"
-    #   mappings:
-    #     - input: "membership_type"
-    #       output: "credentialSubject.membershipType"
-    #       required: "true"
-    #     - input: "membership_start_date"
-    #       output: "credentialSubject.membershipStartDate"
-    #       required: true
-    #   rules: []
-    #   format: "VC1_0_JWT"
-    #   validity: 31536000
     # - id: "membership-credential-def"
     #   credentialType: "MembershipCredential"
-    #   attestations: ["db-attestation-def-1"]
+    #   attestations: ["membership-attestation-def"]
     #   jsonSchema: "{}"
-    #   jsonSchemaUrl: "https://example.com/schema/demo-credential.json"
+    #   jsonSchemaUrl: "https://example.com/schema/membership-credential.json"
     #   mappings:
-    #     - input: "membership_type"
-    #       output: "credentialSubject.membershipType"
-    #       required: "true"
-    #     - input: "membership_start_date"
-    #       output: "credentialSubject.membershipStartDate"
-    #       required: true
-    #     - input: "holder_id"
+    #     - input: "holderIdentifier"
     #       output: "credentialSubject.holderIdentifier"
     #       required: true
     #   rules: []

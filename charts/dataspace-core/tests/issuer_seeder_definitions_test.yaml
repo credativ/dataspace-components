@@ -42,7 +42,7 @@ tests:
     template: templates/issuerSeeder/configmap-definitions.yaml
     set:
       issuerSeeder.autoSeed.enabled: true
-      issuerSeeder.definitions.attestations[0].id: "demo-attestation-def-1"
+      issuerSeeder.definitions.attestations[0].id: "membership-attestation-def"
     asserts:
       - hasDocuments:
           count: 1
@@ -67,7 +67,7 @@ tests:
     set:
       issuerSeeder.autoSeed.enabled: true
       issuerSeeder.definitions.participants[0].name: "Example"
-      issuerSeeder.definitions.attestations[0].id: "demo-attestation-def-1"
+      issuerSeeder.definitions.attestations[0].id: "membership-attestation-def"
       issuerSeeder.definitions.credentials[0].id: "membership-credential-def"
     asserts:
       - hasDocuments:
@@ -110,11 +110,11 @@ tests:
     template: templates/issuerSeeder/configmap-definitions.yaml
     set:
       issuerSeeder.autoSeed.enabled: true
-      issuerSeeder.definitions.attestations[0].id: "db-attestation-def-1"
+      issuerSeeder.definitions.attestations[0].id: "membership-attestation-def"
     asserts:
       - matchRegex:
           path: data["attestation-0.json"]
-          pattern: '"id":"db-attestation-def-1"'
+          pattern: '"id":"membership-attestation-def"'
 
   - it: "credentials ConfigMap data entry contains the credentialType field"
     template: templates/issuerSeeder/configmap-definitions.yaml
@@ -191,7 +191,7 @@ tests:
     set:
       issuerSeeder.autoSeed.enabled: true
       issuerSeeder.definitions.participants[0].name: "Example"
-      issuerSeeder.definitions.attestations[0].id: "demo-attestation-def-1"
+      issuerSeeder.definitions.attestations[0].id: "membership-attestation-def"
       issuerSeeder.definitions.credentials[0].id: "membership-credential-def"
     asserts:
       - contains:
