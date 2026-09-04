@@ -174,7 +174,7 @@ manual copy-paste commands against a pre-existing cluster:
 `AUTO_SEED` (default `true`) additionally exercises the issuerSeeder/participantSeeder
 [auto-seeding](auto-seeding.md) hook Jobs, using the minimal definitions in
 `charts/dataspace-core/values/values.e2e.yaml` / `charts/connector/values/values.e2e.yaml`:
-one participant (`did:web:participant-a.example.com`), a `demo`-type attestation, a
+one participant (`did:web:participant-a.example.com`), a `membership`-type attestation, a
 `MembershipCredential` definition, and a matching credential request. Set
 `AUTO_SEED=false` to skip this (e.g. `make e2e AUTO_SEED=false`).
 
@@ -315,18 +315,16 @@ uncovered (both fixed — not just theoretical risks):
   in the chart templates. Fix: write `\\.` (not `\.`) in the Makefile so the
   shell reduces it to a literal `\.` that Helm's parser then sees and
   correctly escapes.
-- **Missing `mappings` in the e2e credential definition.** The demo
-  `AttestationSource` (`DemoAttestationSourceFactory`/`DemoAttestationSource.java`)
-  returns `{"participant": {"name": "Alice"}, "onboarding": {"signedDocuments": true}}`,
-  but `charts/dataspace-core/values/values.e2e.yaml`'s credential definition
-  had `mappings: []` — with no mapping telling the Issuer Service which
-  attestation field to project into `credentialSubject`, issuance failed
-  after its retry budget with `Missing credentialSubject in claims`
-  (`IssuanceProcessManagerImpl`). This was never visible before the CA fix
-  above, since DID resolution always failed first. Fixed by adding one
-  mapping (`participant.name` → `credentialSubject.participant_name`),
-  matching the pattern already used by
-  `seeders/issuer-seeder/definitions/credentials/demo-credential-def-1.json`.
+- **Missing `mappings` in the e2e credential definition.** The `membership`
+  `AttestationSource` (`MembershipAttestationSourceFactory`/`MembershipAttestationSource.java`)
+  returns `{"holderIdentifier": "<holder DID>"}`, but a credential definition
+  with `mappings: []` gives the Issuer Service no field to project into
+  `credentialSubject`, so issuance fails after its retry budget with
+  `Missing credentialSubject in claims` (`IssuanceProcessManagerImpl`). This was
+  never visible before the CA fix above, since DID resolution always failed
+  first. `charts/dataspace-core/values/values.e2e.yaml` therefore maps
+  `holderIdentifier` → `credentialSubject.holderIdentifier`, matching
+  `seeders/issuer-seeder/definitions/credentials/membership-credential-def.json`.
 
 **What it tests, and what it still doesn't:** a real, signed
 `VC1_0_JWT` `MembershipCredential` appears for the seeded participant, issued

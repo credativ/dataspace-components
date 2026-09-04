@@ -20,8 +20,6 @@ participant_seeder/
 ├── README.md                  # This documentation
 └── definitions/
     └── requests/              # JSON files for credential requests
-        ├── demo-credential.json
-        ├── foobar-credential.json
         └── membership-credential.json
 ```
 

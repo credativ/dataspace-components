@@ -39,11 +39,11 @@ Exactly **three** constraint keys are implemented in the system. Only these are 
 | Valid operator | `eq` (only supported operator) |
 | Valid value | `"active"` (only valid value) |
 | Evaluated VC | `MembershipCredential` |
-| Evaluated claim | `membership.since` (namespace `https://w3id.org/mvd/credentials/`) |
-| Check logic | `membership.since` must be in the past |
+| Evaluated claim | none — presence of the credential type is sufficient |
+| Check logic | a `MembershipCredential` must be present in the presented credentials |
 | Active scopes | `catalog`, `contract.negotiation`, `transfer.process` |
 
-The `MembershipCredential` is issued by the **IssuerService** (definition: `membership-credential-def`). The attestation source is a database (`membership_attestations` table).
+The `MembershipCredential` is issued by the **IssuerService** (definition: `membership-credential-def`). Membership is proven by the mere presence of the credential: it is signed by a trusted issuer and verified before policy evaluation, so no further claim (such as a start date) is inspected. The attestation source is the database-free `membership` type (`MembershipAttestationSource`), which derives `holderIdentifier` = the holder's DID at issuance time.
 
 ### 2. `HolderIdentifier`
 
@@ -99,7 +99,6 @@ Trusted issuers (configurable via `edc.demo.dcp.trusted.issuers`):
 - **`HolderIdentifier` constraint** only accepts `eq` and `isAnyOf` operators. Other operators are rejected.
 - **`DataAccess.level` constraint** only accepts the `eq` operator.
 - **`DataProcessorCredential`** has no automated issuance flow in the IssuerService.
-- **`DemoCredential` and `FoobarCredential`** have no registered policy functions and cannot be used in policies.
 - **AND combinations** within a single constraint are not possible. Combinations are achieved either via `accessPolicy`/`contractPolicy` in ContractDefinitions or by using both `permission` and `obligation` in one PolicyDefinition.
 
 ---

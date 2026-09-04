@@ -182,16 +182,15 @@ sequenceDiagram
     participant IS_S as Issuer Seeder<br/>(Python)
     participant PS as Participant Seeder<br/>(Python)
     participant ISS as Issuer Service
-    participant ISDB as PostgreSQL<br/>(attestations)
     participant IH as Identity Hub<br/>(Provider or Consumer)
     participant PC as EDC Connector<br/>(Provider)
     participant CC as EDC Connector<br/>(Consumer)
 
     Note over IS_S,ISS: Step 1 — Bootstrap Issuer Service
 
+    IS_S->>ISS: POST attestation definition<br/>(membership-attestation-def, type "membership")
     IS_S->>ISS: POST /api/v1/credentials/definitions<br/>(membership-credential-def)
     IS_S->>ISS: POST /api/v1/trusted-issuers<br/>(did:web:dataspace-issuer)
-    IS_S->>ISDB: INSERT membership_attestations<br/>(participantId, membership.since)
 
     Note over PS,IH: Step 2 — Register Participant & Issue Credentials
 
@@ -207,7 +206,7 @@ sequenceDiagram
     IH-->>PC: VerifiablePresentation (JWT)<br/>containing MembershipCredential
 
     PC->>PC: Verify VP signature<br/>(trusted issuer: did:web:dataspace-issuer)
-    PC->>PC: MembershipCredentialEvaluationFunction:<br/>check membership.since ≤ now
+    PC->>PC: MembershipCredentialEvaluationFunction:<br/>check MembershipCredential present
     alt Credential valid
         PC-->>CC: DSP ContractAgreement ✓
     else Credential invalid or missing

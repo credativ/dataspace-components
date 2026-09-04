@@ -76,11 +76,8 @@ issuerSeeder:
         name: "Connector A"
     attestations:
       - id: "membership-attestation"
-        attestationType: "database"
-        configuration:
-          tableName: "membership_attestations"
-          dataSourceName: "membership"
-          idColumn: "holder_id"
+        attestationType: "membership"
+        configuration: {}
     credentials:
       - id: "membership-credential-def"
         credentialType: "MembershipCredential"
@@ -89,10 +86,7 @@ issuerSeeder:
         jsonSchema: "{}"
         jsonSchemaUrl: "https://example.com/schema/membership.json"
         mappings:
-          - input: "membership_type"
-            output: "credentialSubject.membershipType"
-            required: "true"
-          - input: "holder_id"
+          - input: "holderIdentifier"
             output: "credentialSubject.holderIdentifier"
             required: true
         rules: []
@@ -115,8 +109,8 @@ Only definition types with at least one entry produce a ConfigMap and a volume m
 | Field | Description |
 |---|---|
 | `id` | Unique identifier for this attestation definition |
-| `attestationType` | `demo` (always grants) or `database` (queries a DB table) |
-| `configuration` | Type-specific config; for `database`: `tableName`, `dataSourceName`, `idColumn` |
+| `attestationType` | `membership` (database-free; derives `holderIdentifier` = holder DID from the issuance context) |
+| `configuration` | Type-specific config; the `membership` type takes no configuration (`{}`) |
 
 #### Credential definition fields
 
@@ -176,18 +170,12 @@ participantSeeder:
     enabled: true
   definitions:
     requests:
-      - holderPid: "credential-request-1"
+      - holderPid: "membership-credential-request"
         issuerDid: "${ISSUER_DID}"
         credentials:
           - format: "VC1_0_JWT"
             type: "MembershipCredential"
             id: "membership-credential-def"
-      - holderPid: "credential-request-2"
-        issuerDid: "${ISSUER_DID}"
-        credentials:
-          - format: "VC1_0_JWT"
-            type: "DemoCredential"
-            id: "demo-credential-def-1"
 ```
 
 `${ISSUER_DID}` is a placeholder that the seeder script substitutes at runtime with the value of the `ISSUER_DID` environment variable injected by the chart.
