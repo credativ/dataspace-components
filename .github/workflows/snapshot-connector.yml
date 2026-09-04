@@ -1,0 +1,70 @@
+name: Snapshot connector images
+
+# Intermediate (snapshot) builds: every push to main that touches the connector
+# rebuilds the three Java images and pushes them to GHCR tagged with the short
+# commit SHA (the convention the charts' values.yaml pin) plus a moving `main`
+# tag. Released, SemVer-tagged images come from publish-connector.yml instead.
+on:
+  push:
+    branches: [main]
+    paths: ['connector/**']
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: connector
+            gradle-task: edc-connector:build
+            dockerfile: Dockerfile
+          - image: identity-hub
+            gradle-task: identity-hub:build
+            dockerfile: identity-hub/src/main/docker/Dockerfile
+          - image: issuerservice
+            gradle-task: issuerservice:build
+            dockerfile: issuerservice/src/main/docker/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-build
+
+      - name: Build ${{ matrix.image }} jar
+        working-directory: connector
+        run: ./gradlew ${{ matrix.gradle-task }}
+
+      # QEMU/binfmt is required to build the linux/arm64 image on the amd64
+      # runner — without it buildx cannot execute the arm64 base-image layers.
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute snapshot tags
+        id: tags
+        run: |
+          SHA="$(git rev-parse --short=8 HEAD)"
+          IMG="ghcr.io/credativ/dataspace-components/${{ matrix.image }}"
+          echo "tags=${IMG}:${SHA},${IMG}:main" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: connector
+          file: connector/${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}

@@ -1,0 +1,63 @@
+name: Snapshot Helm charts
+
+# Intermediate (snapshot) builds: every push to main that touches the charts
+# repackages the application charts with a pre-release version derived from the
+# chart's own version plus the short commit SHA (e.g. `0.1.0-main.g1a2b3c4d`)
+# and pushes them to the same OCI location as releases. Released charts (clean
+# SemVer) come from publish-charts.yml instead.
+on:
+  push:
+    branches: [main]
+    paths: ['charts/**']
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  package-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Only the application charts are published; `common` is a library
+        # dependency consumed via file://, never pushed on its own.
+        chart: [connector, dataspace-core]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - run: helm repo add hashicorp https://helm.releases.hashicorp.com
+      - run: helm repo add jaegertracing https://jaegertracing.github.io/helm-charts
+
+      # `dependency build` honours the committed Chart.lock, matching CI.
+      - run: helm dependency build charts/${{ matrix.chart }}
+
+      - name: Compute snapshot version
+        id: ver
+        # The SHA is prefixed with `g` (git-describe convention) so the SemVer
+        # pre-release identifier is never a purely numeric segment with a
+        # leading zero, which helm would reject.
+        run: |
+          BASE="$(awk '/^version:/{print $2; exit}' charts/${{ matrix.chart }}/Chart.yaml)"
+          SHA="$(git rev-parse --short=8 HEAD)"
+          echo "version=${BASE}-main.g${SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Package chart
+        run: |
+          helm package charts/${{ matrix.chart }} \
+            --version "${{ steps.ver.outputs.version }}" -d dist
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Push chart
+        # Push by directory glob rather than by name — the chart's Chart.yaml
+        # `name:` can differ from its directory (charts/connector packages as
+        # edc-connector-*.tgz). Exactly one chart is packaged per matrix leg.
+        run: helm push dist/*.tgz oci://ghcr.io/credativ/dataspace-components/charts
