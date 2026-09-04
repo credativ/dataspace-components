@@ -57,6 +57,8 @@ COPY --from=deps /app/node_modules ./node_modules
 # Server bundle + its package.json (so Node treats the bundle as ESM).
 COPY --from=build /app/packages/server/dist ./packages/server/dist
 COPY --from=build /app/packages/server/package.json ./packages/server/package.json
+# Versioned DB migrations, applied on startup by the drizzle migrator.
+COPY --from=build /app/packages/server/drizzle ./packages/server/drizzle
 # Built SPA (index.html + assets), served by the server under BASE_PATH.
 COPY --from=build /app/packages/web/dist ./web
 # Curated policy-definition templates (may be overridden by a mounted ConfigMap).

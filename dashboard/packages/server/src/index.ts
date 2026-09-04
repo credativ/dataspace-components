@@ -1,14 +1,14 @@
 import { buildApp } from './app.js';
-import { bootstrapSchema } from './db/bootstrap.js';
 import { pool } from './db/client.js';
+import { runMigrations } from './db/migrate.js';
 import { seedInitialData } from './db/seed.js';
 import { env } from './env.js';
 
 async function main(): Promise<void> {
   const app = await buildApp();
 
-  // Ensure the schema exists before serving traffic (repo-wide autocreate convention).
-  await bootstrapSchema(pool);
+  // Apply versioned migrations before serving traffic, then seed the admin user.
+  await runMigrations(app.log);
   await seedInitialData(app.log);
 
   try {
