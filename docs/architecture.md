@@ -307,18 +307,27 @@ graph TB
 
 ## 5. CI/CD Pipeline
 
-GitHub Actions workflows in `.github/workflows/`. Two categories: **CI** workflows run on
-every push / pull request to `main`; **publish** workflows run on a component-specific git
-tag and push images/charts to GHCR (see [`docs/versioning.md`](versioning.md)).
+GitHub Actions workflows in `.github/workflows/`. Three categories: **CI** workflows
+validate every push / pull request to `main`; **snapshot** workflows run on every push to
+`main` and publish SHA-tagged intermediate builds; **publish** workflows run on a
+component git tag and publish SemVer-tagged releases. Both snapshot and publish push to
+GHCR (see [`docs/versioning.md`](versioning.md)).
 
 ```mermaid
 graph LR
-    subgraph ci["CI — on push / PR to main"]
+    subgraph ci["CI — validate on push / PR to main"]
         CI1["ci-connector<br/>(gradle build + e2e tests)"]
         CI2["ci-dashboard<br/>(npm ci + npm audit)"]
         CI3["ci-seeders<br/>(pip install + compileall)"]
         CI4["ci-charts<br/>(ct lint + required-values<br/>+ helm-unittest)"]
         CI5["secret-scan<br/>(gitleaks)"]
+    end
+
+    subgraph snapshot["Snapshot — on push to main → GHCR"]
+        SN1["snapshot-connector<br/>connector/**<br/>→ connector, identity-hub,<br/>issuerservice"]
+        SN2["snapshot-dashboard<br/>dashboard/**<br/>→ dashboard"]
+        SN3["snapshot-seeders<br/>seeders/**<br/>→ seeder images"]
+        SN4["snapshot-charts<br/>charts/**<br/>→ OCI charts"]
     end
 
     subgraph publish["Publish — on git tag → GHCR"]
@@ -330,10 +339,11 @@ graph LR
 
     Reg["ghcr.io/credativ/<br/>dataspace-components"]
 
-    PB1 -->|"docker buildx<br/>amd64 + arm64"| Reg
-    PB2 -->|"docker buildx<br/>amd64 + arm64"| Reg
-    PB3 -->|"docker buildx<br/>amd64 + arm64"| Reg
+    SN1 & SN2 & SN3 -->|"docker buildx<br/>amd64 + arm64"| Reg
+    SN4 -->|"helm push (OCI)"| Reg
+    PB1 & PB2 & PB3 -->|"docker buildx<br/>amd64 + arm64"| Reg
     PB4 -->|"helm push (OCI)"| Reg
 
-    Note1["Image tag = git tag name (github.ref_name) + latest"]
+    Note1["Release image tag = SemVer (+ latest); chart = SemVer"]
+    Note2["Snapshot image tag = short SHA (+ main);<br/>chart = SemVer-main.g&lt;sha&gt;"]
 ```

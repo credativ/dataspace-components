@@ -193,7 +193,7 @@ If the connector's data sources are OAuth2.0-protected (e.g. a BaSyx installatio
 
 Helm charts are available for Kubernetes deployment. For installation instructions covering Dataspace Core, Connector/Identity-Hub, and the Dashboard, see [`charts/README.md`](charts/README.md).
 
-Container images are published to `ghcr.io/credativ/dataspace-components/<component>`; see [`docs/versioning.md`](docs/versioning.md) for the tagging scheme.
+Container images and Helm charts (OCI) are published to `ghcr.io/credativ/dataspace-components/`. Tagged releases carry clean SemVer tags; every merge to `main` also publishes SHA-tagged snapshot builds. See [`docs/versioning.md`](docs/versioning.md) for the full build, release, and versioning overview — which artifact lives where, in which version.
 
 ---
 

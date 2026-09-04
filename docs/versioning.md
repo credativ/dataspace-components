@@ -1,103 +1,235 @@
-# Versioning
+# Build, Release & Versioning
 
-This document describes the versioning and release strategy for the container images and
-Helm charts in this project. Both are built and published by GitHub Actions workflows in
-[`.github/workflows/`](../.github/workflows/), triggered by pushing a git tag.
+This document is the single source of truth for **how the container images and Helm
+charts in this repository are built, versioned, and published, and where to find which
+artifact in which version** — for both tagged releases and intermediate (snapshot)
+builds off `main`.
+
+Everything is built by GitHub Actions workflows in
+[`.github/workflows/`](../.github/workflows/) and published to the GitHub Container
+Registry (GHCR) under `ghcr.io/credativ/dataspace-components/`. For building the same
+artifacts locally, see [`local-testing.md`](local-testing.md); for the pipeline diagram,
+see [`architecture.md`](architecture.md#5-cicd-pipeline).
 
 ---
 
-## Container Images
+## The three kinds of workflow
 
-Container images are published to the GitHub Container Registry (GHCR) under
-`ghcr.io/credativ/dataspace-components/<image>`. Each publish workflow triggers on a
-component-specific git tag and pushes two tags per image: the git tag name
-(`github.ref_name`) and `latest`. Builds are multi-arch (`linux/amd64` + `linux/arm64`).
+| Category | Trigger | Purpose | Publishes? |
+|---|---|---|---|
+| **CI** (`ci-*.yml`, `secret-scan.yml`) | push / PR to `main` (path-filtered) | Lint, build, test, secret scan | No |
+| **Snapshot** (`snapshot-*.yml`) | push to `main` (path-filtered) | Intermediate builds off the tip of `main` | Yes — SHA-tagged |
+| **Publish** (`publish-*.yml`) | push of a component git **tag** | Tagged releases | Yes — SemVer-tagged |
 
-| Image | Workflow | Triggering git tag |
-|-------|----------|--------------------|
-| `connector` | [`publish-connector.yml`](../.github/workflows/publish-connector.yml) | `connector-v*` |
-| `identity-hub` | `publish-connector.yml` | `connector-v*` |
-| `issuerservice` | `publish-connector.yml` | `connector-v*` |
-| `dashboard` | [`publish-dashboard.yml`](../.github/workflows/publish-dashboard.yml) | `dashboard-v*` |
-| `issuer-seeder` | [`publish-seeders.yml`](../.github/workflows/publish-seeders.yml) | `issuer-seeder-v*` |
-| `participant-seeder` | `publish-seeders.yml` | `participant-seeder-v*` |
+Only the Snapshot and Publish workflows push artifacts to GHCR. Both can also be started
+manually via **workflow_dispatch** (for a publish workflow, select the target
+`*-v*` tag as the ref, since the version is derived from `github.ref_name`).
 
-The three Java images (`connector`, `identity-hub`, `issuerservice`) are built from a single
-`connector-v*` tag; `dashboard` and each seeder have their own tag prefix.
+The two publishing paths — from a source change to a tagged artifact in GHCR — look like
+this (using the connector image as the example; every component follows the same shape):
 
-**Example — releasing the connector images:**
+```mermaid
+flowchart TD
+    Change["Source change<br/>(e.g. connector/**)"]
+
+    Change --> Merge["Merge to main"]
+    Change --> TagStep["Bump version, then<br/>push git tag connector-vX.Y.Z"]
+
+    Merge --> Snap["snapshot-connector.yml<br/>(build + buildx amd64/arm64)"]
+    TagStep --> Pub["publish-connector.yml<br/>(build + buildx amd64/arm64)"]
+
+    Snap -->|"tag: &lt;short-sha&gt; + main"| Reg[("ghcr.io/credativ/<br/>dataspace-components")]
+    Pub -->|"tag: X.Y.Z (+ latest<br/>for final releases)"| Reg
+
+    SnapTag["Intermediate build:<br/>connector:1a2b3c4d, connector:main"]
+    PubTag["Release build:<br/>connector:X.Y.Z, connector:latest"]
+
+    Reg -.-> SnapTag
+    Reg -.-> PubTag
+```
+
+Charts follow the same two paths via `snapshot-charts.yml` / `publish-charts.yml`, differing
+only in the artifact: `helm push` of an OCI chart versioned `X.Y.Z-main.g<sha>` (snapshot)
+or clean `X.Y.Z` (release, validated against `Chart.yaml`).
+
+---
+
+## Artifact overview
+
+All artifacts live under `ghcr.io/credativ/dataspace-components/`. The **release** and
+**snapshot** columns show the tag(s) each build produces.
+
+### Container images
+
+| Image | Built from | Release tags | Snapshot tags |
+|---|---|---|---|
+| `connector` | `connector-v*` git tag / `connector/**` on main | `X.Y.Z` (+ `latest`) | `<short-sha>`, `main` |
+| `identity-hub` | same as `connector` | `X.Y.Z` (+ `latest`) | `<short-sha>`, `main` |
+| `issuerservice` | same as `connector` | `X.Y.Z` (+ `latest`) | `<short-sha>`, `main` |
+| `dashboard` | `dashboard-v*` git tag / `dashboard/**` on main | `X.Y.Z` (+ `latest`) | `<short-sha>`, `main` |
+| `issuer-seeder` | `issuer-seeder-v*` git tag / `seeders/**` on main | `X.Y.Z` (+ `latest`) | `<short-sha>`, `main` |
+| `participant-seeder` | `participant-seeder-v*` git tag / `seeders/**` on main | `X.Y.Z` (+ `latest`) | `<short-sha>`, `main` |
+
+The three Java images (`connector`, `identity-hub`, `issuerservice`) are all built from a
+single `connector-v*` tag (release) or any `connector/**` change on `main` (snapshot).
+All images are multi-arch (`linux/amd64` + `linux/arm64`).
+
+> **Not published as images:** `seeders/provider-seeder` runs as a bare script (no
+> Dockerfile); `connector/registrationservice/` and the `seeders/*/web/` Dockerfiles are
+> not wired into any workflow. See [`local-testing.md`](local-testing.md).
+
+### Helm charts (OCI)
+
+| Chart (`Chart.yaml` name) | Directory | Release tag → version | Snapshot version |
+|---|---|---|---|
+| `edc-connector` | `charts/connector` | `chart-connector-vX.Y.Z` → `X.Y.Z` | `X.Y.Z-main.g<short-sha>` |
+| `dataspace-core` | `charts/dataspace-core` | `chart-dataspace-core-vX.Y.Z` → `X.Y.Z` | `X.Y.Z-main.g<short-sha>` |
+
+`charts/common` is a **library chart** consumed via `file://` by the two application
+charts; it is never published on its own. Note the connector chart's directory
+(`charts/connector`) differs from its published name (`edc-connector`).
+
+---
+
+## Container images in detail
+
+### Release images
+
+Pushing a component tag runs the matching `publish-*.yml` workflow, which builds the
+image(s) and pushes them with a **clean SemVer** tag (the `<component>-v` prefix is
+stripped) plus `latest`:
 
 ```bash
 git tag connector-v0.14.1
 git push origin connector-v0.14.1
-# → ghcr.io/credativ/dataspace-components/connector:connector-v0.14.1
-#   ghcr.io/credativ/dataspace-components/connector:latest
-#   (same for identity-hub and issuerservice)
+# → ghcr.io/credativ/dataspace-components/connector:0.14.1        (+ :latest)
+#   ghcr.io/credativ/dataspace-components/identity-hub:0.14.1     (+ :latest)
+#   ghcr.io/credativ/dataspace-components/issuerservice:0.14.1    (+ :latest)
 ```
 
-The image tag is the literal git tag string (`github.ref_name`), so choose a tag name that
-carries the version you want to publish.
+`latest` is moved **only for final releases**. A pre-release tag (a version with a `-`
+suffix, e.g. `connector-v0.15.0-rc1`) publishes `0.15.0-rc1` but does **not** update
+`latest`.
+
+### Snapshot images
+
+Every push to `main` that touches a component's sources triggers the matching
+`snapshot-*.yml` workflow, which rebuilds and pushes the image tagged with the **short
+commit SHA** (8 hex chars — the same form the charts' `values.yaml` pin) and a moving
+`main` tag:
+
+```
+ghcr.io/credativ/dataspace-components/connector:1a2b3c4d   # exact commit
+ghcr.io/credativ/dataspace-components/connector:main       # tip of main (moving)
+```
+
+Use a `<short-sha>` tag to pin a reproducible intermediate build; use `main` to always
+track the latest commit on `main`.
 
 ---
 
-## Helm Charts
+## Helm charts in detail
 
-Helm charts are packaged and pushed to GHCR as OCI artifacts by
-[`publish-charts.yml`](../.github/workflows/publish-charts.yml), triggered by a
-`chart-<name>-v*` git tag. The chart directory is parsed from the tag (e.g.
-`chart-connector-v0.1.0` → `charts/connector`), then `helm package` uses the version from
-that chart's `Chart.yaml`.
+Charts are packaged and pushed as **OCI artifacts** by `publish-charts.yml` (release) and
+`snapshot-charts.yml` (snapshot). Both push under the `/charts` path in GHCR.
 
-### Chart Version (`version`) and Application Version (`appVersion`)
+### Release charts
 
-Both are declared in each chart's `Chart.yaml` and changed intentionally by editing the file:
+```bash
+# Chart.yaml `version:` must equal the tag's version, or the workflow fails fast.
+git tag chart-connector-v0.1.0
+git push origin chart-connector-v0.1.0
+# → oci://ghcr.io/credativ/dataspace-components/charts/edc-connector:0.1.0
+```
+
+The workflow parses the chart *directory* from the tag (`chart-connector-v*` →
+`charts/connector`), validates that the tag's version matches the chart's `Chart.yaml`
+`version:` field, runs `helm dependency build` (honouring the committed `Chart.lock`), and
+`helm package`s the version from `Chart.yaml`.
+
+### Snapshot charts
+
+Every push to `main` under `charts/**` repackages both application charts with a
+pre-release version derived from the chart version plus the short SHA, and pushes them to
+the same OCI location:
+
+```
+oci://ghcr.io/credativ/dataspace-components/charts/edc-connector:0.1.0-main.g1a2b3c4d
+oci://ghcr.io/credativ/dataspace-components/charts/dataspace-core:0.1.0-main.g1a2b3c4d
+```
+
+The SHA is prefixed with `g` (git-describe convention) so the SemVer pre-release
+identifier is always valid.
+
+### This is an OCI registry, not an HTTP chart repo
+
+There is **no** classic HTTP chart repository and no `index.yaml`, so **`helm repo add`
+does not apply**. Reference charts directly by their `oci://` URL with `helm pull`,
+`helm show`, `helm install`, or `helm upgrade`.
+
+---
+
+## Versioning scheme
+
+Each chart's `Chart.yaml` declares two independent versions, both bumped intentionally by
+editing the file:
 
 | Field | Meaning | Current value |
-|-------|---------|---------------|
+|---|---|---|
 | `version` | The Helm chart's own SemVer, bumped when chart templates/schema change | `0.1.0` |
-| `appVersion` | The packaged EDC version, used as the default image tag | `0.14.1` |
+| `appVersion` | The packaged EDC version, used as the **default image tag** | `0.14.1` |
 
-The chart artifact is named after the chart's `Chart.yaml` `name:` field — note this differs
-from the directory name for the connector chart (directory `charts/connector`, chart name
-`edc-connector`).
-
-### OCI Registry Location
-
-Charts are pushed under the `/charts` path in GHCR:
-
-```
-oci://ghcr.io/credativ/dataspace-components/charts/<chart-name>:<version>
-# e.g. oci://ghcr.io/credativ/dataspace-components/charts/edc-connector:0.1.0
-#      oci://ghcr.io/credativ/dataspace-components/charts/dataspace-core:0.1.0
-```
-
----
-
-## Image Tags Derived from appVersion
-
-The chart templates derive each container image tag from `.Chart.AppVersion` by default:
+Chart templates default each container image tag to `.Chart.AppVersion`:
 
 ```yaml
 image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
 ```
 
-So no explicit image tag needs to be set during deployment — the tag defaults to the chart's
-`appVersion`. To override the tag for a specific component (e.g. for local development or to
-pin a specific published image tag), set `image.tag` in your values:
+So no explicit image tag is required at deploy time — it defaults to the chart's
+`appVersion`. Override `image.tag` to pin a specific published image (a release SemVer or
+a snapshot SHA). The same override exists for `identityHub`, `edcSystem` (the dashboard),
+and `participantSeeder` in the connector chart:
 
 ```yaml
 image:
-  tag: "connector-v0.14.1"
+  tag: "0.14.1"        # a released image tag
+# or
+image:
+  tag: "1a2b3c4d"      # a snapshot image (short commit SHA)
 ```
-
-The same `image.tag` override exists for `identityHub`, `edcSystem` (the dashboard), and
-`participantSeeder` in the connector chart.
 
 ---
 
-## Deploying a Specific Version
+## How to release
 
-Pull and install a chart directly from the OCI registry using the chart version:
+1. Bump the relevant version(s): the image sources for an image release, or a chart's
+   `Chart.yaml` `version:` for a chart release.
+2. Merge to `main` (CI + the snapshot builds run automatically).
+3. Push the component tag:
+   - Images: `connector-vX.Y.Z`, `dashboard-vX.Y.Z`, `issuer-seeder-vX.Y.Z`,
+     `participant-seeder-vX.Y.Z`.
+   - Charts: `chart-connector-vX.Y.Z`, `chart-dataspace-core-vX.Y.Z` — the version must
+     match the chart's `Chart.yaml`.
+4. The matching `publish-*.yml` workflow builds and pushes the artifact(s).
+
+---
+
+## Finding and consuming versions
+
+Inspect a chart version without installing it:
+
+```bash
+helm show chart oci://ghcr.io/credativ/dataspace-components/charts/edc-connector --version 0.1.0
+```
+
+Pull a chart (release or snapshot):
+
+```bash
+helm pull oci://ghcr.io/credativ/dataspace-components/charts/edc-connector --version 0.1.0
+helm pull oci://ghcr.io/credativ/dataspace-components/charts/edc-connector --version 0.1.0-main.g1a2b3c4d
+```
+
+Install / upgrade directly from the OCI registry:
 
 ```bash
 helm upgrade --install my-connector \
@@ -106,21 +238,6 @@ helm upgrade --install my-connector \
   -f my-values.yaml
 ```
 
-Because the image tag defaults to `appVersion`, no `--set image.tag=...` is required unless you
-want to deploy a different image than the one the chart's `appVersion` points at.
-
----
-
-## Finding Available Versions
-
-Inspect the metadata of a chart version without installing it:
-
-```bash
-helm show chart oci://ghcr.io/credativ/dataspace-components/charts/edc-connector --version 0.1.0
-```
-
-Pull the chart locally:
-
-```bash
-helm pull oci://ghcr.io/credativ/dataspace-components/charts/edc-connector --version 0.1.0
-```
+Because the image tag defaults to `appVersion`, no `--set image.tag=...` is required
+unless you want a different image than the chart's `appVersion` points at (e.g. a
+snapshot SHA).
