@@ -17,14 +17,7 @@ import { listPolicyTemplates, renderPolicyTemplate } from '../services/policyTem
 import type { FastifyInstance } from 'fastify';
 import { parseOr400 } from '../lib/validate.js';
 import { requireAuth } from '../plugins/auth.js';
-import {
-  deleteAgreement,
-  getAllAgreement,
-  getAllContractAgreements,
-  pullTransferData,
-  startTransferProcess,
-  transferAction,
-} from '../services/agreementService.js';
+import { deleteAgreement, getAllAgreement, getAllContractAgreements } from '../services/agreementService.js';
 import {
   buildAssetBody,
   saveAssetBody,
@@ -40,12 +33,15 @@ import {
   getAssets,
   getEDCMetrics,
   negotiateProcess,
+  pullTransferData,
   resolveDidWeb,
   saveAsset,
   saveNewContract,
   saveNewPolicy,
+  startTransferProcess,
   terminateNegotiation,
-} from '../services/edcService.js';
+  transferAction,
+} from '../services/edc/index.js';
 
 export async function edcRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAuth);

@@ -2,7 +2,7 @@ import { settingsSchema, verifyBasyxSchema } from '@edc-dashboard/shared';
 import type { FastifyInstance } from 'fastify';
 import { parseOr400 } from '../lib/validate.js';
 import { requireAuth } from '../plugins/auth.js';
-import { verifyBaSyxConnection } from '../services/edcService.js';
+import { verifyBaSyxConnection } from '../services/edc/index.js';
 import { getSettings, saveBasyxSettings } from '../services/settingsService.js';
 
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveAssetId } from '../src/services/edcService.js';
+import { deriveAssetId } from '../src/services/edc/assetService.js';
 
 describe('deriveAssetId', () => {
   it('uses the BaSyx base64 id verbatim when present', () => {
