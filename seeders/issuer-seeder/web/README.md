@@ -1,16 +1,9 @@
 # Issuer Seeder Web UI
 
-A FastAPI-based web interface for managing an Identity Hub issuer service.
-
-## Features
-
-- **Configuration** – Set issuer domain, DID, and API key (persisted to `../env`)
-- **Issuers** – List, create, and delete participants on the issuer service
-- **Attestations** – Query, create, and delete attestations for the configured issuer DID
-- **Credential Definitions** – List, create, update, and delete credential definitions
-- **Issued Credentials** – View issued credentials; revoke, suspend, or resume individual credentials
-- **Participants / Holders** – List, create, update, and delete holder entries
-- **Local Definition Files** – Browse and edit local JSON definition files from `../definitions/`
+A FastAPI-based web interface for managing an Identity Hub issuer service. Deployed alongside
+the Issuer Service by the `dataspace-core` chart; for the operator/deployment view (feature list
+and Helm enabling) see [`docs/seeding.md`](../../../docs/seeding.md). This README covers running
+the UI locally for development.
 
 ## Requirements
 
