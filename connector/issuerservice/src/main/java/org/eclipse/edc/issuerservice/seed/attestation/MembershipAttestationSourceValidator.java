@@ -19,7 +19,7 @@ import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
 import org.eclipse.edc.validator.spi.ValidationResult;
 import org.eclipse.edc.validator.spi.Validator;
 
-public class DemoAttestatonSourceValidator implements Validator<AttestationDefinition> {
+public class MembershipAttestationSourceValidator implements Validator<AttestationDefinition> {
     @Override
     public ValidationResult validate(AttestationDefinition attestationDefinition) {
         return ValidationResult.success();

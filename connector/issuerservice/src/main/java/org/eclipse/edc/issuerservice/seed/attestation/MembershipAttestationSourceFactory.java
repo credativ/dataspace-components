@@ -15,15 +15,14 @@
 
 package org.eclipse.edc.issuerservice.seed.attestation;
 
-import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSource;
-import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSourceFactory;
+import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
 
-import java.util.Map;
-
-public class DemoAttestationSource implements AttestationSource {
+public class MembershipAttestationSourceFactory implements AttestationSourceFactory {
     @Override
-    public Result<Map<String, Object>> execute(AttestationContext attestationContext) {
-        return Result.success(Map.of("onboarding", Map.of("signedDocuments", true), "participant", Map.of("name", "Alice")));
+    public AttestationSource createSource(AttestationDefinition definition) {
+        return new MembershipAttestationSource();
     }
+
 }

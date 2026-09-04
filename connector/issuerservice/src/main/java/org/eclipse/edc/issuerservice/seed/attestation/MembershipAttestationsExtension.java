@@ -22,13 +22,15 @@ import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 
-import static org.eclipse.edc.issuerservice.seed.attestation.DemoAttestationsExtension.NAME;
+import static org.eclipse.edc.issuerservice.seed.attestation.MembershipAttestationsExtension.NAME;
 
 
 @Extension(value = NAME)
-public class DemoAttestationsExtension implements ServiceExtension {
+public class MembershipAttestationsExtension implements ServiceExtension {
 
-    public static final String NAME = "Demo Attestations Extension";
+    public static final String NAME = "Membership Attestations Extension";
+
+    public static final String MEMBERSHIP_ATTESTATION_TYPE = "membership";
 
     @Inject
     private AttestationSourceFactoryRegistry registry;
@@ -43,7 +45,7 @@ public class DemoAttestationsExtension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        registry.registerFactory("demo", new DemoAttestationSourceFactory());
-        validatorRegistry.registerValidator("demo", new DemoAttestatonSourceValidator());
+        registry.registerFactory(MEMBERSHIP_ATTESTATION_TYPE, new MembershipAttestationSourceFactory());
+        validatorRegistry.registerValidator(MEMBERSHIP_ATTESTATION_TYPE, new MembershipAttestationSourceValidator());
     }
 }

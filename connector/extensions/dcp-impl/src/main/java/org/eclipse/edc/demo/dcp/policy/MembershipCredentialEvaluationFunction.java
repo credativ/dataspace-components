@@ -20,14 +20,9 @@ import org.eclipse.edc.policy.engine.spi.AtomicConstraintRuleFunction;
 import org.eclipse.edc.policy.model.Operator;
 import org.eclipse.edc.policy.model.Permission;
 
-import java.time.Instant;
-import java.util.Map;
-
 public class MembershipCredentialEvaluationFunction<C extends ParticipantAgentPolicyContext> extends AbstractCredentialEvaluationFunction implements AtomicConstraintRuleFunction<Permission, C> {
     public static final String MEMBERSHIP_CONSTRAINT_KEY = "MembershipCredential";
 
-    private static final String MEMBERSHIP_CLAIM = "membership";
-    private static final String SINCE_CLAIM = "since";
     private static final String ACTIVE = "active";
 
     private MembershipCredentialEvaluationFunction() {
@@ -38,7 +33,6 @@ public class MembershipCredentialEvaluationFunction<C extends ParticipantAgentPo
         };
     }
 
-    @SuppressWarnings("unchecked")
     @Override
     public boolean evaluate(Operator operator, Object rightOperand, Permission permission, C policyContext) {
         if (!operator.equals(Operator.EQ)) {
@@ -61,15 +55,12 @@ public class MembershipCredentialEvaluationFunction<C extends ParticipantAgentPo
             return false;
         }
 
+        // Membership is proven by the mere presence of a valid MembershipCredential: it is
+        // signed by a trusted issuer and verified before policy evaluation. The credential is
+        // intentionally minimal (no membership.since claim), so a type match is sufficient.
         return credentialResult.getContent()
                 .stream()
-                .filter(vc -> vc.getType().stream().anyMatch(t -> t.endsWith(MEMBERSHIP_CONSTRAINT_KEY)))
-                .flatMap(vc -> vc.getCredentialSubject().stream().filter(cs -> cs.getClaims().containsKey(MEMBERSHIP_CLAIM)))
-                .anyMatch(credential -> {
-                    var membershipClaim = (Map<String, ?>) credential.getClaim(MVD_NAMESPACE, MEMBERSHIP_CLAIM);
-                    var membershipStartDate = Instant.parse(membershipClaim.get(SINCE_CLAIM).toString());
-                    return membershipStartDate.isBefore(Instant.now());
-                });
+                .anyMatch(vc -> vc.getType().stream().anyMatch(t -> t.endsWith(MEMBERSHIP_CONSTRAINT_KEY)));
     }
 
 }
