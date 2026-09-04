@@ -23,6 +23,11 @@ jobs:
       - uses: actions/checkout@v4
         if: startsWith(github.ref_name, format('{0}-v', matrix.seeder))
 
+      # QEMU/binfmt is required to build the linux/arm64 image on the amd64
+      # runner — without it buildx cannot execute the arm64 base-image layers.
+      - uses: docker/setup-qemu-action@v3
+        if: startsWith(github.ref_name, format('{0}-v', matrix.seeder))
+
       - uses: docker/setup-buildx-action@v3
         if: startsWith(github.ref_name, format('{0}-v', matrix.seeder))
 
@@ -33,12 +38,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Compute image tags
+        id: tags
+        if: startsWith(github.ref_name, format('{0}-v', matrix.seeder))
+        # Strip the `<seeder>-v` tag prefix so the image tag is clean SemVer
+        # (e.g. `1.0.0`). `latest` is moved only for final releases — a
+        # pre-release version carries a `-` suffix.
+        run: |
+          VERSION="${GITHUB_REF_NAME#${{ matrix.seeder }}-v}"
+          IMG="ghcr.io/credativ/dataspace-components/${{ matrix.seeder }}"
+          TAGS="${IMG}:${VERSION}"
+          case "$VERSION" in
+            *-*) ;;
+            *) TAGS="${TAGS},${IMG}:latest" ;;
+          esac
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v6
         if: startsWith(github.ref_name, format('{0}-v', matrix.seeder))
         with:
           context: seeders/${{ matrix.seeder }}
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/credativ/dataspace-components/${{ matrix.seeder }}:${{ github.ref_name }}
-            ghcr.io/credativ/dataspace-components/${{ matrix.seeder }}:latest
+          tags: ${{ steps.tags.outputs.tags }}

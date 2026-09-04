@@ -35,6 +35,10 @@ jobs:
         working-directory: connector
         run: ./gradlew ${{ matrix.gradle-task }}
 
+      # QEMU/binfmt is required to build the linux/arm64 image on the amd64
+      # runner — without it buildx cannot execute the arm64 base-image layers.
+      - uses: docker/setup-qemu-action@v3
+
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
@@ -43,12 +47,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Compute image tags
+        id: tags
+        # Strip the `connector-v` tag prefix so the image tag is clean SemVer
+        # (e.g. `0.14.1`, not `connector-v0.14.1`). `latest` is moved only for
+        # final releases — a pre-release version carries a `-` suffix
+        # (e.g. `0.14.1-rc1`) and must not clobber `latest`.
+        run: |
+          VERSION="${GITHUB_REF_NAME#connector-v}"
+          IMG="ghcr.io/credativ/dataspace-components/${{ matrix.image }}"
+          TAGS="${IMG}:${VERSION}"
+          case "$VERSION" in
+            *-*) ;;
+            *) TAGS="${TAGS},${IMG}:latest" ;;
+          esac
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v6
         with:
           context: connector
           file: connector/${{ matrix.dockerfile }}
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/credativ/dataspace-components/${{ matrix.image }}:${{ github.ref_name }}
-            ghcr.io/credativ/dataspace-components/${{ matrix.image }}:latest
+          tags: ${{ steps.tags.outputs.tags }}
