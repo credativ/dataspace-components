@@ -38,6 +38,9 @@ interface DataTableProps<T> {
   toolbar?: ReactNode;
   emptyTitle?: string;
   emptyMessage?: string;
+  /** Rendered inside the empty state (e.g. a "Create asset" CTA) so an empty
+   *  list offers the obvious next step instead of being a dead end. */
+  emptyAction?: ReactNode;
   /** When set, rows become clickable and invoke this with the row. */
   onRowClick?: (row: T) => void;
 }
@@ -54,6 +57,7 @@ export function DataTable<T>({
   toolbar,
   emptyTitle,
   emptyMessage,
+  emptyAction,
   onRowClick,
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('');
@@ -188,7 +192,13 @@ export function DataTable<T>({
             ) : (
               <Table.Tr>
                 <Table.Td colSpan={columns.length}>
-                  <EmptyState title={emptyTitle ?? 'No results'} message={emptyMessage} />
+                  <EmptyState
+                    title={emptyTitle ?? 'No results'}
+                    message={emptyMessage}
+                    // Only offer the create/next-step CTA on a genuinely empty
+                    // list, not when a search simply matched nothing.
+                    action={query.trim() ? undefined : emptyAction}
+                  />
                 </Table.Td>
               </Table.Tr>
             )}

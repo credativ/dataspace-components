@@ -77,7 +77,7 @@ export function AgreementsPage() {
 
   const columns: Column<AgreementDto>[] = [
     { key: 'asset_id', header: 'Asset', sortValue: (a) => a.asset_id, render: (a) => a.asset_id },
-    { key: 'contract_agreement_id', header: 'Agreement id', render: (a) => <CopyId value={a.contract_agreement_id} /> },
+    { key: 'contract_agreement_id', header: 'Agreement id', render: (a) => <CopyId value={a.contract_agreement_id} truncate /> },
     {
       key: 'state',
       header: 'State',
@@ -88,7 +88,7 @@ export function AgreementsPage() {
         </Badge>
       ),
     },
-    { key: 'counter_party_address', header: 'Counter-party', render: (a) => <CopyId value={a.counter_party_address} /> },
+    { key: 'counter_party_address', header: 'Counter-party', render: (a) => <CopyId value={a.counter_party_address} truncate /> },
     {
       key: 'actions',
       header: '',
@@ -123,7 +123,10 @@ export function AgreementsPage() {
 
   return (
     <Stack>
-      <PageHeader title="Finalized Agreements" description="Locally cached contract agreements you negotiated." />
+      <PageHeader
+        title="My Agreements"
+        description="Contract agreements you negotiated, stored locally for quick access. For the connector's own live view, open Connector Agreements."
+      />
 
       <DataTable
         data={agreements}

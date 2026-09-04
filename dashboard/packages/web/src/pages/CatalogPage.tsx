@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Card,
+  Divider,
   Grid,
   Group,
   Modal,
@@ -10,6 +11,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  ThemeIcon,
   TextInput,
 } from '@mantine/core';
 import { IconArrowRight, IconCircleCheck, IconLink, IconSearch } from '@tabler/icons-react';
@@ -26,6 +28,30 @@ import { errorMessage, notifyError, notifySuccess } from '../lib/notify';
 
 const LS_DID = 'catalog.counterPartyDid';
 const LS_ADDRESS = 'catalog.connectorAddress';
+
+/** A numbered step heading — the catalog request is a real sequence (resolve an
+ *  endpoint, then fetch), so the ordering is signposted rather than left implicit. */
+function Step({ n, title, hint }: { n: number; title: string; hint?: string }) {
+  return (
+    <Group gap="xs" align="center" wrap="nowrap">
+      <ThemeIcon size={22} radius="xl" variant="filled">
+        <Text size="xs" fw={700}>
+          {n}
+        </Text>
+      </ThemeIcon>
+      <div>
+        <Text fw={600} size="sm">
+          {title}
+        </Text>
+        {hint && (
+          <Text size="xs" c="dimmed">
+            {hint}
+          </Text>
+        )}
+      </div>
+    </Group>
+  );
+}
 
 function firstDistributionEndpoint(dataset: EdcRecord): string {
   const dist = toArray(dataset['dcat:distribution'])[0] as EdcRecord | undefined;
@@ -114,52 +140,65 @@ export function CatalogPage() {
       <PageHeader title="Catalog Browser" description="Browse a counter-party's catalog and negotiate contracts." />
 
       <Card withBorder>
-        <Group align="end" grow>
-          <TextInput
-            label="Counter-party DID"
-            placeholder="did:web:..."
-            value={did}
-            onChange={(e) => setDid(e.currentTarget.value)}
+        <Stack gap="sm">
+          <Step
+            n={1}
+            title="Determine the protocol endpoint"
+            hint="Resolve a counter-party DID to its endpoint, or enter the address directly below."
           />
-          <Button
-            style={{ flexGrow: 0 }}
-            variant="light"
-            leftSection={<IconLink size={16} />}
-            onClick={() => resolve.mutate()}
-            loading={resolve.isPending}
-            disabled={!did.trim()}
-          >
-            Resolve
-          </Button>
-        </Group>
+          <Group align="end" grow>
+            <TextInput
+              label="Counter-party DID"
+              placeholder="did:web:..."
+              value={did}
+              onChange={(e) => setDid(e.currentTarget.value)}
+            />
+            <Button
+              style={{ flexGrow: 0 }}
+              variant="light"
+              leftSection={<IconLink size={16} />}
+              onClick={() => resolve.mutate()}
+              loading={resolve.isPending}
+              disabled={!did.trim()}
+            >
+              Resolve
+            </Button>
+          </Group>
 
-        {endpoints.length > 0 && (
-          <Select
-            mt="sm"
-            label="Resolved protocol endpoints"
-            data={endpoints.map((e) => ({ value: e, label: e }))}
-            value={address}
-            onChange={(v) => v && setAddress(v)}
-          />
-        )}
+          {endpoints.length > 0 && (
+            <Select
+              label="Resolved protocol endpoints"
+              data={endpoints.map((e) => ({ value: e, label: e }))}
+              value={address}
+              onChange={(v) => v && setAddress(v)}
+            />
+          )}
 
-        <Group align="end" grow mt="sm">
-          <TextInput
-            label="Counter-party protocol address"
-            placeholder="https://host/api/dsp"
-            value={address}
-            onChange={(e) => setAddress(e.currentTarget.value)}
+          <Divider my={4} />
+
+          <Step
+            n={2}
+            title="Fetch the catalog"
+            hint={address ? undefined : 'Resolve or enter a protocol address above to enable this step.'}
           />
-          <Button
-            style={{ flexGrow: 0 }}
-            leftSection={<IconSearch size={16} />}
-            onClick={() => search.mutate()}
-            loading={search.isPending}
-            disabled={!address}
-          >
-            Search
-          </Button>
-        </Group>
+          <Group align="end" grow>
+            <TextInput
+              label="Counter-party protocol address"
+              placeholder="https://host/api/dsp"
+              value={address}
+              onChange={(e) => setAddress(e.currentTarget.value)}
+            />
+            <Button
+              style={{ flexGrow: 0 }}
+              leftSection={<IconSearch size={16} />}
+              onClick={() => search.mutate()}
+              loading={search.isPending}
+              disabled={!address}
+            >
+              Search
+            </Button>
+          </Group>
+        </Stack>
       </Card>
 
       {catalog && catalog.status !== 200 && (
@@ -180,12 +219,26 @@ export function CatalogPage() {
                 <Text fw={600} style={{ wordBreak: 'break-all' }}>
                   {id}
                 </Text>
-                <Text size="sm" c="dimmed" mt={4}>
-                  Type: {String(d['@type'] ?? '—')} · idShort: {String(d['idShort'] ?? '—')}
-                </Text>
-                <Text size="sm" c="dimmed">
-                  Asset type: {String(d['asset_type'] ?? '—')}
-                </Text>
+                <Stack gap={2} mt="xs">
+                  <Group gap="xs" wrap="nowrap">
+                    <Text size="xs" c="dimmed" w={72}>
+                      Type
+                    </Text>
+                    <Text size="sm">{String(d['@type'] ?? '—')}</Text>
+                  </Group>
+                  <Group gap="xs" wrap="nowrap">
+                    <Text size="xs" c="dimmed" w={72}>
+                      idShort
+                    </Text>
+                    <Text size="sm">{String(d['idShort'] ?? '—')}</Text>
+                  </Group>
+                  <Group gap="xs" wrap="nowrap">
+                    <Text size="xs" c="dimmed" w={72}>
+                      Asset type
+                    </Text>
+                    <Text size="sm">{String(d['asset_type'] ?? '—')}</Text>
+                  </Group>
+                </Stack>
                 <Button mt="sm" size="xs" variant="light" onClick={() => openDataset(d)}>
                   View details
                 </Button>

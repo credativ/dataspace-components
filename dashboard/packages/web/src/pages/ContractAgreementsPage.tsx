@@ -114,7 +114,7 @@ export function ContractAgreementsPage() {
     key: 'id',
     header: 'Agreement @id',
     sortValue: agreementId,
-    render: (a) => <CopyId value={agreementId(a)} />,
+    render: (a) => <CopyId value={agreementId(a)} truncate />,
   };
   const assetCol: Column<EdcRecord> = {
     key: 'assetId',
@@ -134,7 +134,7 @@ export function ContractAgreementsPage() {
     key,
     header,
     sortValue: (a) => String(a[key] ?? ''),
-    render: (a) => <CopyId value={String(a[key] ?? '')} />,
+    render: (a) => <CopyId value={String(a[key] ?? '')} truncate />,
   });
 
   const transferCol: Column<EdcRecord> = {
@@ -195,8 +195,8 @@ export function ContractAgreementsPage() {
   return (
     <Stack>
       <PageHeader
-        title="Contract Agreements (live)"
-        description="Contract agreements fetched directly from the connector, split by this connector's role. Click a row for the full JSON."
+        title="Connector Agreements"
+        description="Live agreements read straight from the connector, split by this connector's role. Click a row for the full JSON."
         actions={
           <Button variant="light" leftSection={<IconRefresh size={16} />} onClick={() => void refetch()} loading={isFetching}>
             Refresh

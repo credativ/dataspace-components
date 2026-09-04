@@ -60,7 +60,7 @@ export function AssetsPage() {
   };
 
   const columns: Column<EdcRecord>[] = [
-    { key: 'id', header: '@id', sortValue: (a) => edcId(a), render: (a) => <CopyId value={edcId(a)} /> },
+    { key: 'id', header: '@id', sortValue: (a) => edcId(a), render: (a) => <CopyId value={edcId(a)} truncate /> },
     { key: 'name', header: 'Name', sortValue: (a) => String(edcProps(a)['name'] ?? ''), render: (a) => String(edcProps(a)['name'] ?? '') },
     { key: 'type', header: 'Type', sortValue: assetType, render: assetType },
     {
@@ -116,6 +116,11 @@ export function AssetsPage() {
         searchPlaceholder="Search assets…"
         emptyTitle="No assets"
         emptyMessage="Create an asset to expose data on the connector."
+        emptyAction={
+          <Button mt="xs" leftSection={<IconPlus size={16} />} onClick={() => navigate('/assets/create')}>
+            Create Asset
+          </Button>
+        }
         onRowClick={(a) => { setDetail(a); open(); }}
       />
 

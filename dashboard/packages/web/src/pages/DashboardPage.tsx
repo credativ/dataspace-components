@@ -1,11 +1,12 @@
-import { Alert, Button, Card, Group, Modal, SimpleGrid, Skeleton, Stack, Text, Title, useComputedColorScheme } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Modal, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, Title, useComputedColorScheme } from '@mantine/core';
 import { BarChart, DonutChart } from '@mantine/charts';
 import { useDisclosure } from '@mantine/hooks';
-import { IconAlertTriangle, IconArrowRight, IconArrowUpRight, IconRefresh } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowRight, IconArrowUpRight, IconRefresh, IconServer2 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { edcApi } from '../api';
+import { edcApi, identityHubApi } from '../api';
+import { CopyId } from '../components/CopyId';
 import { DataTable, type Column } from '../components/DataTable';
 import { DetailView } from '../components/DetailView';
 import { PageHeader } from '../components/PageHeader';
@@ -30,6 +31,51 @@ function StatCard({ label, value, to }: { label: string; value: number | null; t
   );
 }
 
+/**
+ * Hero status strip: answers an operator's real first question on opening the
+ * dashboard — "who am I in the dataspace, and can I reach my connector?" —
+ * before any resource counts.
+ */
+function ConnectorStatus({ did, state }: { did: string; state: 'checking' | 'reachable' | 'unreachable' }) {
+  const status =
+    state === 'checking'
+      ? { color: 'gray', label: 'Checking…' }
+      : state === 'reachable'
+        ? { color: 'green', label: 'Reachable' }
+        : { color: 'red', label: 'Unreachable' };
+  return (
+    <Card padding="lg">
+      <Group justify="space-between" wrap="wrap" gap="md" align="center">
+        <Group gap="sm" wrap="nowrap">
+          <ThemeIcon variant="light" color={status.color} size={40} radius="md">
+            <IconServer2 size={22} />
+          </ThemeIcon>
+          <div>
+            <Text size="sm" c="dimmed">
+              This connector
+            </Text>
+            {did ? (
+              <CopyId value={did} truncate />
+            ) : (
+              <Text size="sm" c="dimmed">
+                Identity not configured — set the participant DID under IdentityHub Config.
+              </Text>
+            )}
+          </div>
+        </Group>
+        <Group gap="xs" wrap="nowrap">
+          <Text size="sm" c="dimmed">
+            Management API
+          </Text>
+          <Badge color={status.color} variant="light" size="lg">
+            {status.label}
+          </Badge>
+        </Group>
+      </Group>
+    </Card>
+  );
+}
+
 /** Bar-chart category → its resource detail page. */
 const METRIC_PATH: Record<string, string> = {
   Assets: '/assets',
@@ -45,8 +91,12 @@ export function DashboardPage() {
   const [opened, { open, close }] = useDisclosure(false);
   const metricsQ = useQuery({ queryKey: ['metrics'], queryFn: edcApi.metrics });
   const assetsQ = useQuery({ queryKey: ['assets'], queryFn: edcApi.assets });
+  // Own participant identity for the status strip. Failure (e.g. IdentityHub not
+  // configured) leaves the DID empty and the strip prompts to configure it.
+  const configQ = useQuery({ queryKey: ['identityhub-config'], queryFn: identityHubApi.getConfig, retry: false });
   const assets = toArray(assetsQ.data);
   const m = metricsQ.data;
+  const apiState = metricsQ.isLoading ? 'checking' : metricsQ.isError ? 'unreachable' : 'reachable';
 
   const kpiData = m
     ? [
@@ -66,7 +116,7 @@ export function DashboardPage() {
     : [];
 
   const columns: Column<EdcRecord>[] = [
-    { key: 'id', header: 'ID', sortValue: (a) => edcId(a), render: (a) => <span style={{ wordBreak: 'break-all' }}>{edcId(a)}</span> },
+    { key: 'id', header: 'ID', sortValue: (a) => edcId(a), render: (a) => <CopyId value={edcId(a)} truncate /> },
     { key: 'name', header: 'Name', sortValue: (a) => String(edcProps(a)['name'] ?? ''), render: (a) => String(edcProps(a)['name'] ?? '') },
     { key: 'asset_type', header: 'Asset Type', sortValue: assetType, render: assetType },
     { key: 'idShort', header: 'idShort', render: (a) => String(edcProps(a)['idShort'] ?? '') },
@@ -75,6 +125,8 @@ export function DashboardPage() {
   return (
     <Stack>
       <PageHeader title="Dashboard" description="Overview of the connector's resources and transfers." />
+
+      <ConnectorStatus did={configQ.data?.participantDid ?? ''} state={apiState} />
 
       {metricsQ.isError && (
         <Alert color="red" icon={<IconAlertTriangle size={18} />} title="Failed to load metrics">
