@@ -2,6 +2,18 @@
 
 Reusable building blocks for running an [Eclipse Dataspace Components (EDC)](https://eclipse-edc.github.io/docs/) based dataspace: a connector, a management dashboard, seeder tools, and Helm charts for Kubernetes deployment. Includes an optional integration with [BaSyx Asset Administration Shells (AAS)](https://www.eclipse.org/basyx/) for exposing digital-twin data as dataspace assets.
 
+## Why
+
+A dataspace lets independent organizations exchange data without giving up control over it: data
+stays with its owner, is offered under machine-readable usage policies, and is only shared after a
+contract that satisfies those policies has been negotiated. Trust between parties is proven with
+Verifiable Credentials rather than a central login. This project bundles the components needed to
+operate such a dataspace — connector, Identity Hub, issuer, dashboard, seeders, and Helm charts —
+so you can stand one up on Kubernetes instead of assembling it from scratch.
+
+New here? Read [**How it works**](docs/overview.md) for a plain-language walkthrough, then follow
+the [**Quick-Start**](docs/quick-start.md) to deploy a dataspace and run your first data transfer.
+
 ---
 
 ## Architecture Overview
@@ -94,98 +106,16 @@ The project consists of four core areas:
 
 ---
 
-## Dashboard
+## Components
 
-The dashboard provides a web-based interface for managing dataspace operations.
+Each area has its own README with build, configuration, and usage details:
 
-### Features
-
-- **Dashboard metrics** — start page shows live counts for assets, policies, contract definitions, and agreements, plus a transfer process status chart (Active / Completed / Terminated / Error)
-- **Asset management** — create and manage assets, optionally sourced from a BaSyx AAS repository
-- **Policy management** — define and manage access policies
-- **Contract management** — create contract definitions and manage contracts
-- **Catalog & negotiation** — query external provider catalogs and conduct contract negotiations
-- **Transfers** — initiate and monitor data transfers, including request/response details and cURL export
-- **User management** — user registration, authentication, and role management
-
-### Configuration
-
-Copy [`dashboard/.env.example`](dashboard/.env.example) to `dashboard/.env` and fill in real values (in Kubernetes these are injected as environment variables from the chart, not from a `.env` file):
-
-| Variable | Description |
-|---|---|
-| `PORT` | HTTP port (local default `3005`; the container image uses `8080`) |
-| `BASE_PATH` | URL prefix (e.g. `/edc-dashboard`) |
-| `SESSION_SECRET` | Secret for signing session cookies |
-| `DATABASE_URL` | PostgreSQL connection string (or set the individual `PG*` vars) |
-| `API_KEY` | API key for the connector management API |
-| `ASSET_URL` | Provider connector: asset management endpoint |
-| `POLICY_URL` | Provider connector: policy endpoint |
-| `CONTRACT_URL` | Provider connector: contract endpoint |
-| `CATALOG_URL` | Consumer connector: catalog endpoint |
-| `CONTRACT_NEGOTIATION_URL` | Consumer connector: contract negotiation endpoint |
-| `AGREEMENTS_URL` | Consumer connector: contract agreements endpoint |
-| `TRANSFER_PROCESS_URL` | Consumer connector: transfer process endpoint |
-| `TRANSFER_INFO_URL` | Consumer connector: EDR info endpoint |
-| `BASYX_SERVER_URL` | Optional: BaSyx AAS server for the asset-creation form |
-| `INIT_USER_EMAIL` / `INIT_USER_PASSWORD` / `INIT_USER_NAME` | Initial admin user, created on first startup if no users exist |
-
----
-
-## Connector
-
-The connector handles communication between provider and consumer connectors.
-For details on the architecture and available extensions, see [`connector/README.md`](connector/README.md).
-
-### Build
-
-Build the connector JAR:
-
-```bash
-# Build the connector only
-./gradlew edc-connector:build
-
-# Build the entire project (skipping tests and Checkstyle)
-./gradlew clean build -x checkstyleMain -x checkstyleTest -x checkstyleTestFixtures
-```
-
-The generated artifact is located at:
-[`connector/edc-connector/build/libs/connector.jar`](connector/edc-connector/build/libs/)
-
-### Running the Connectors
-
-Run the following commands from the [`connector/`](connector/) directory. The sample configuration expects a local PKCS12 keystore, which is not shipped in this repository — generate a self-signed one for local testing:
-
-```bash
-keytool -genkeypair -alias connector -keyalg RSA -keysize 2048 -validity 365 \
-  -keystore edc-connector/config/certs/cert.pfx -storetype PKCS12 \
-  -storepass <keystore-password> \
-  -dname "CN=localhost, OU=Dev, O=Example, L=City, ST=State, C=US"
-```
-
-**Provider:**
-```bash
-java "-Dedc.keystore=edc-connector/config/certs/cert.pfx" \
-     "-Dedc.keystore.password=<keystore-password>" \
-     "-Dedc.fs.config=edc-connector/config/configuration/provider-configuration.properties" \
-     -jar edc-connector/build/libs/connector.jar
-```
-
-**Consumer** (separate terminal):
-```bash
-java "-Dedc.keystore=edc-connector/config/certs/cert.pfx" \
-     "-Dedc.keystore.password=<keystore-password>" \
-     "-Dedc.fs.config=edc-connector/config/configuration/consumer-configuration.properties" \
-     -jar edc-connector/build/libs/connector.jar
-```
-
-### OAuth2.0
-
-If the connector's data sources are OAuth2.0-protected (e.g. a BaSyx installation secured by Keycloak), client credentials can be passed at connector startup:
-
-```bash
--Dedc.oauth.clientSecretKey=<client-secret>
-```
+| Component | What it is | Details |
+|---|---|---|
+| **Connector** | Java/EDC runtimes (provider + consumer connector, Identity Hub, Issuer Service) and shared extensions. Includes local build & run instructions. | [`connector/README.md`](connector/README.md) |
+| **Dashboard** | TypeScript web UI (React SPA + Fastify, PostgreSQL) for managing assets, policies, contracts, catalog, negotiations, and transfers. Includes the environment-variable reference. | [`dashboard/README.md`](dashboard/README.md) |
+| **Seeders** | Python tools that bootstrap the issuer, participants, and provider assets/policies. | [`seeders/`](seeders/), [`docs/auto-seeding.md`](docs/auto-seeding.md) |
+| **Charts** | Kubernetes Helm charts for deploying the components above. | [`charts/README.md`](charts/README.md) |
 
 ---
 
@@ -202,6 +132,7 @@ Container images and Helm charts (OCI) are published to `ghcr.io/credativ/datasp
 | Resource | Description |
 |---|---|
 | [`docs/`](docs/README.md) | Documentation index (all guides, grouped by topic) |
+| [`docs/overview.md`](docs/overview.md) | How it works — roles, protocols, and the data-exchange lifecycle (prose) |
 | [`docs/quick-start.md`](docs/quick-start.md) | Quick-start guide (Kubernetes & local) |
 | [`docs/local-testing.md`](docs/local-testing.md) | Local build/image/chart/e2e testing via `make` |
 | [`charts/README.md`](charts/README.md) | Kubernetes Helm deployment |

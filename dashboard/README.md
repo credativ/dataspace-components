@@ -70,6 +70,29 @@ The production image runs on port `8080`. Configuration is via environment
 variables (see `.env.example`); in Kubernetes these come from the
 `edc-connector-edc-system-config` secret and the CNPG `-db-credentials` secret.
 
+## Configuration reference
+
+Copy [`.env.example`](.env.example) to `.env` and fill in real values (in Kubernetes these are
+injected as environment variables from the chart, not from a `.env` file):
+
+| Variable | Description |
+|---|---|
+| `PORT` | HTTP port (local default `3005`; the container image uses `8080`) |
+| `BASE_PATH` | URL prefix (e.g. `/edc-dashboard`) |
+| `SESSION_SECRET` | Secret for signing session cookies |
+| `DATABASE_URL` | PostgreSQL connection string (or set the individual `PG*` vars) |
+| `API_KEY` | API key for the connector management API |
+| `ASSET_URL` | Provider connector: asset management endpoint |
+| `POLICY_URL` | Provider connector: policy endpoint |
+| `CONTRACT_URL` | Provider connector: contract endpoint |
+| `CATALOG_URL` | Consumer connector: catalog endpoint |
+| `CONTRACT_NEGOTIATION_URL` | Consumer connector: contract negotiation endpoint |
+| `AGREEMENTS_URL` | Consumer connector: contract agreements endpoint |
+| `TRANSFER_PROCESS_URL` | Consumer connector: transfer process endpoint |
+| `TRANSFER_INFO_URL` | Consumer connector: EDR info endpoint |
+| `BASYX_SERVER_URL` | Optional: BaSyx AAS server for the asset-creation form |
+| `INIT_USER_EMAIL` / `INIT_USER_PASSWORD` / `INIT_USER_NAME` | Initial admin user, created on first startup if no users exist (see [`docs/dashboard/init-user.md`](../docs/dashboard/init-user.md)) |
+
 ## Known limitations
 
 - **`SESSION_SECRET` should be set explicitly in production.** When it is unset the

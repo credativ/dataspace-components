@@ -14,6 +14,7 @@ the topic you need.
 
 | Document | What it covers |
 |---|---|
+| [overview.md](overview.md) | How it works — roles, protocols (DSP/DCP), and the data-exchange lifecycle, in prose. Start here. |
 | [architecture.md](architecture.md) | Component, data-transfer, VC-issuance, Kubernetes, and CI/CD diagrams |
 | [edc-policies.md](edc-policies.md) | Available policy constraints and ready-to-use ODRL examples |
 

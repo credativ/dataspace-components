@@ -19,7 +19,7 @@ extensions](#extensions) below.
 
 | Module | Purpose | Docs |
 |---|---|---|
-| [`edc-connector/`](edc-connector/) | The dataspace connector: provider/consumer contract negotiation and data transfer (DSP, control plane, data plane). Built and deployed via the root [`Dockerfile`](Dockerfile). | [`edc-connector/README.md`](edc-connector/README.md), [build/run instructions](../README.md#build) |
+| [`edc-connector/`](edc-connector/) | The dataspace connector: provider/consumer contract negotiation and data transfer (DSP, control plane, data plane). Built and deployed via the root [`Dockerfile`](Dockerfile). | [`edc-connector/README.md`](edc-connector/README.md), [Build & Run (local)](#build--run-local) |
 | [`identity-hub/`](identity-hub/) | DCP Identity Hub: manages this participant's Verifiable Credentials and responds to presentation requests. | [`identity-hub/README.md`](identity-hub/README.md) |
 | [`issuerservice/`](issuerservice/) | Issues Verifiable Credentials to participants (membership, dataprocessor, etc.) and manages credential/attestation definitions. | [`issuerservice/README.md`](issuerservice/README.md) |
 | [`registrationservice/`](registrationservice/) | EDC Registration Service runtime, bundling connector, Identity Hub, and registration-service extensions into one process. Present in the build but not currently published as an image or deployed by the Helm charts — no dedicated docs yet. | — |
@@ -40,6 +40,61 @@ the runtimes above via `runtimeOnly(project(":extensions:..."))` in each runtime
 | [`mtls-client-cert`](extensions/mtls-client-cert/) | Provides an `OkHttpClient` configured for mutual TLS (mTLS) on all outbound connections, replacing the runtime's default HTTP client. | [README](extensions/mtls-client-cert/README.md) |
 | [`request-body-capture`](extensions/request-body-capture/) | Captures HTTP request bodies as OpenTelemetry span attributes, for debugging in Jaeger. | — |
 | [`superuser-seed`](extensions/superuser-seed/) | Seeds a "super-user" participant into the Identity Hub on startup. | [README](extensions/superuser-seed/README.md) |
+
+## Build & Run (local)
+
+### Build
+
+Build the connector JAR:
+
+```bash
+# Build the connector only
+./gradlew edc-connector:build
+
+# Build the entire project (skipping tests and Checkstyle)
+./gradlew clean build -x checkstyleMain -x checkstyleTest -x checkstyleTestFixtures
+```
+
+The generated artifact is located at
+[`edc-connector/build/libs/connector.jar`](edc-connector/build/libs/).
+
+### Running the connectors
+
+Run the following commands from this `connector/` directory. The sample configuration expects a
+local PKCS12 keystore, which is not shipped in this repository — generate a self-signed one for
+local testing:
+
+```bash
+keytool -genkeypair -alias connector -keyalg RSA -keysize 2048 -validity 365 \
+  -keystore edc-connector/config/certs/cert.pfx -storetype PKCS12 \
+  -storepass <keystore-password> \
+  -dname "CN=localhost, OU=Dev, O=Example, L=City, ST=State, C=US"
+```
+
+**Provider:**
+```bash
+java "-Dedc.keystore=edc-connector/config/certs/cert.pfx" \
+     "-Dedc.keystore.password=<keystore-password>" \
+     "-Dedc.fs.config=edc-connector/config/configuration/provider-configuration.properties" \
+     -jar edc-connector/build/libs/connector.jar
+```
+
+**Consumer** (separate terminal):
+```bash
+java "-Dedc.keystore=edc-connector/config/certs/cert.pfx" \
+     "-Dedc.keystore.password=<keystore-password>" \
+     "-Dedc.fs.config=edc-connector/config/configuration/consumer-configuration.properties" \
+     -jar edc-connector/build/libs/connector.jar
+```
+
+### OAuth2.0
+
+If the connector's data sources are OAuth2.0-protected (e.g. a BaSyx installation secured by
+Keycloak), client credentials can be passed at connector startup:
+
+```bash
+-Dedc.oauth.clientSecretKey=<client-secret>
+```
 
 ## Contributing
 
