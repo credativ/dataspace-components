@@ -28,9 +28,26 @@ jobs:
           TAG="${{ github.ref_name }}"
           CHART="${TAG#chart-}"
           CHART="${CHART%-v*}"
+          TAG_VERSION="${TAG##*-v}"
           echo "chart=$CHART" >> "$GITHUB_OUTPUT"
+          echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
 
-      - run: helm dependency update charts/${{ steps.meta.outputs.chart }}
+      - name: Validate tag version matches Chart.yaml
+        # Chart.yaml stays the single source of truth for the chart version, but
+        # the tag's `-v<X>` segment must agree with it — otherwise `helm package`
+        # would silently publish a version different from what the tag claims.
+        run: |
+          CHART_VERSION="$(awk '/^version:/{print $2; exit}' charts/${{ steps.meta.outputs.chart }}/Chart.yaml)"
+          TAG_VERSION="${{ steps.meta.outputs.tag_version }}"
+          if [ "$CHART_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::Tag version ($TAG_VERSION) does not match charts/${{ steps.meta.outputs.chart }}/Chart.yaml version ($CHART_VERSION). Bump Chart.yaml or fix the tag."
+            exit 1
+          fi
+
+      # Use `dependency build` (not `update`) so the published chart pins exactly
+      # the dependency versions recorded in the committed Chart.lock — the same
+      # versions CI lints and unit-tests against.
+      - run: helm dependency build charts/${{ steps.meta.outputs.chart }}
 
       - name: Package chart
         run: helm package charts/${{ steps.meta.outputs.chart }} -d dist
