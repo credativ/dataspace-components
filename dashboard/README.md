@@ -28,9 +28,19 @@ credential-request templates.
 ## Persistence (PostgreSQL)
 
 Tables: `users`, `app_settings` (BaSyx + IdentityHub config), `contract_agreements`
-(cache), `credential_request_templates`, and `session`. The schema is bootstrapped
-idempotently on startup (`CREATE TABLE IF NOT EXISTS`). Drizzle-kit can generate
-versioned migrations later (`npm run db:generate -w @edc-dashboard/server`).
+(cache), `credential_request_templates`, and `session`.
+
+The schema is managed by **versioned Drizzle migrations** under
+`packages/server/drizzle/`, applied automatically on startup by the migrator in
+`db/migrate.ts`. Generate a new migration after changing `db/schema.ts`:
+
+```bash
+npm run db:generate -w @edc-dashboard/server   # writes drizzle/NNNN_*.sql
+```
+
+The baseline migration uses `CREATE TABLE IF NOT EXISTS`, so it is a safe no-op on
+databases that still carry the tables from the previous runtime-DDL bootstrap. The
+`session` table is created separately by `connect-pg-simple`.
 
 ## Development
 
@@ -59,3 +69,15 @@ docker build -t dashboard .
 The production image runs on port `8080`. Configuration is via environment
 variables (see `.env.example`); in Kubernetes these come from the
 `edc-connector-edc-system-config` secret and the CNPG `-db-credentials` secret.
+
+## Known limitations
+
+- **`SESSION_SECRET` should be set explicitly in production.** When it is unset the
+  server falls back to a per-process random secret (with a startup warning), so
+  sessions do not survive a restart and break across replicas in a multi-pod
+  deployment. Provide a stable secret (≥32 chars) via the config secret. Making it
+  mandatory in production (fail-fast) is a planned hardening step.
+- **Authorization is binary (authenticated vs. not).** Every logged-in user is
+  effectively an admin: any user can create/delete other users and change settings.
+  There is no role/read-only distinction yet — restrict who receives dashboard
+  credentials accordingly. A role model is a possible future enhancement.
