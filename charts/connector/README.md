@@ -2,7 +2,7 @@
 
 Helm chart for deploying an EDC Connector with Identity Hub per dataspace participant.
 
-**Version:** 0.1.0 | **EDC version:** 0.7.1  
+**Version:** 0.1.0 | **EDC version:** 0.14.1  
 **Installed:** once per participant
 
 ## Overview
