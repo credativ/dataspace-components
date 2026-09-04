@@ -58,6 +58,9 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
 /** preHandler that rejects unauthenticated API requests with 401. */
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (!req.session.user) {
+    // Send the 401 and stop the lifecycle explicitly rather than relying on the
+    // caller noticing the reply was already sent.
     await reply.code(401).send({ status: 401, message: 'Not authenticated' });
+    return;
   }
 }

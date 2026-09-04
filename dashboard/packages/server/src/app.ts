@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from './env.js';
+import { setUpstreamLogger } from './lib/logger.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerApiRoutes } from './routes/index.js';
+import { IdentityHubError } from './services/identityHubService.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +37,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     trustProxy: true,
   });
 
+  // Let the (request-agnostic) service layer log upstream failures through the
+  // same pino instance instead of silently swallowing them.
+  setUpstreamLogger(app.log);
+
   await app.register(fastifyHelmet, {
     // The SPA is same-origin; a strict CSP would need per-asset nonces. Disable
     // the default CSP here and rely on same-origin + the other helmet headers.
@@ -42,6 +48,21 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await registerAuth(app);
+
+  // Central error handler: shape typed upstream errors and client (4xx) errors,
+  // and make sure any unexpected throw is logged instead of vanishing into a
+  // bare 500. Cascades into the encapsulated API-route scope below.
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof IdentityHubError) {
+      return reply.code(error.status).send({ status: error.status, detail: error.detail });
+    }
+    const statusCode = (error as { statusCode?: number }).statusCode;
+    if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500) {
+      return reply.code(statusCode).send({ status: statusCode, message: (error as Error).message });
+    }
+    request.log.error({ err: error, url: request.url }, 'Unhandled error in request');
+    return reply.code(500).send({ status: 500, message: 'Internal Server Error' });
+  });
 
   const apiPrefix = `${env.basePath}/api`;
   await app.register(async (scope) => registerApiRoutes(scope), { prefix: apiPrefix });

@@ -8,7 +8,6 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { parseOr400 } from '../lib/validate.js';
 import { requireAuth } from '../plugins/auth.js';
 import {
-  IdentityHubError,
   createParticipant,
   deleteParticipant,
   listCredentials,
@@ -21,12 +20,8 @@ import {
 import { getParticipantConfig, saveParticipantConfig } from '../services/settingsService.js';
 import { deleteTemplate, listTemplates, saveTemplate } from '../services/templateService.js';
 
-function handleError(e: unknown, reply: FastifyReply): FastifyReply {
-  if (e instanceof IdentityHubError) {
-    return reply.code(e.status).send({ status: e.status, detail: e.detail });
-  }
-  return reply.code(500).send({ status: 500, message: (e as Error).message });
-}
+// IdentityHubError thrown by the service layer is shaped centrally by the global
+// error handler in app.ts (→ { status, detail }); handlers below just throw.
 
 function requireParticipantId(req: { query: unknown }, reply: FastifyReply): string | undefined {
   const id = (req.query as { participantId?: string }).participantId;
@@ -77,72 +72,40 @@ export async function identityHubRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /* ------------------------------ participants ------------------------- */
-  app.get('/identityhub/participants', async (_req, reply) => {
-    try {
-      return { status: 200, data: await listParticipants() };
-    } catch (e) {
-      return handleError(e, reply);
-    }
-  });
+  app.get('/identityhub/participants', async () => ({ status: 200, data: await listParticipants() }));
 
-  app.post('/identityhub/participants', async (req, reply) => {
-    try {
-      return { status: 200, data: await createParticipant(req.body) };
-    } catch (e) {
-      return handleError(e, reply);
-    }
-  });
+  app.post('/identityhub/participants', async (req) => ({ status: 200, data: await createParticipant(req.body) }));
 
-  app.delete('/identityhub/participants/:did', async (req, reply) => {
-    try {
-      await deleteParticipant(decodeURIComponent((req.params as { did: string }).did));
-      return { status: 200, message: 'deleted' };
-    } catch (e) {
-      return handleError(e, reply);
-    }
+  app.delete('/identityhub/participants/:did', async (req) => {
+    await deleteParticipant(decodeURIComponent((req.params as { did: string }).did));
+    return { status: 200, message: 'deleted' };
   });
 
   /* ------------------------------ credentials -------------------------- */
   app.get('/identityhub/credentials', async (req, reply) => {
     const participantId = requireParticipantId(req, reply);
     if (!participantId) return;
-    try {
-      return { status: 200, data: await listCredentials(participantId) };
-    } catch (e) {
-      return handleError(e, reply);
-    }
+    return { status: 200, data: await listCredentials(participantId) };
   });
 
   app.post('/identityhub/credentials/request', async (req, reply) => {
     const participantId = requireParticipantId(req, reply);
     if (!participantId) return;
-    try {
-      return { status: 200, data: await requestCredential(participantId, req.body) };
-    } catch (e) {
-      return handleError(e, reply);
-    }
+    return { status: 200, data: await requestCredential(participantId, req.body) };
   });
 
   /* ------------------------------ DID documents ------------------------ */
   app.post('/identityhub/dids/query', async (req, reply) => {
     const participantId = requireParticipantId(req, reply);
     if (!participantId) return;
-    try {
-      return { status: 200, data: await queryDids(participantId) };
-    } catch (e) {
-      return handleError(e, reply);
-    }
+    return { status: 200, data: await queryDids(participantId) };
   });
 
   app.patch('/identityhub/dids/:did/endpoints', async (req, reply) => {
     const participantId = requireParticipantId(req, reply);
     if (!participantId) return;
-    try {
-      const did = decodeURIComponent((req.params as { did: string }).did);
-      return { status: 200, data: await patchDidEndpoint(participantId, did, req.body) };
-    } catch (e) {
-      return handleError(e, reply);
-    }
+    const did = decodeURIComponent((req.params as { did: string }).did);
+    return { status: 200, data: await patchDidEndpoint(participantId, did, req.body) };
   });
 
   /* --------------------------- request templates ----------------------- */
