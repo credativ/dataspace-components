@@ -10,7 +10,7 @@ import { DataTable, type Column } from '../components/DataTable';
 import { DetailView } from '../components/DetailView';
 import { PageHeader } from '../components/PageHeader';
 import { assetDetailFields } from '../lib/detailFields';
-import { edcId, edcProps, toArray, type EdcRecord } from '../lib/edc';
+import { assetType, edcId, edcProps, toArray, type EdcRecord } from '../lib/edc';
 import { PRIMARY_HUE, transferStateColor } from '../lib/palette';
 
 /** A KPI tile that links to the resource's detail/list page. */
@@ -68,12 +68,7 @@ export function DashboardPage() {
   const columns: Column<EdcRecord>[] = [
     { key: 'id', header: 'ID', sortValue: (a) => edcId(a), render: (a) => <span style={{ wordBreak: 'break-all' }}>{edcId(a)}</span> },
     { key: 'name', header: 'Name', sortValue: (a) => String(edcProps(a)['name'] ?? ''), render: (a) => String(edcProps(a)['name'] ?? '') },
-    {
-      key: 'asset_type',
-      header: 'Asset Type',
-      sortValue: (a) => String(edcProps(a)['asset_type'] ?? edcProps(a)['AAS Type'] ?? ''),
-      render: (a) => String(edcProps(a)['asset_type'] ?? edcProps(a)['AAS Type'] ?? ''),
-    },
+    { key: 'asset_type', header: 'Asset Type', sortValue: assetType, render: assetType },
     { key: 'idShort', header: 'idShort', render: (a) => String(edcProps(a)['idShort'] ?? '') },
   ];
 
@@ -152,10 +147,18 @@ export function DashboardPage() {
           ) : (
             <Group align="center" wrap="nowrap" gap="xl">
               <span
-                role="link"
+                role="button"
+                tabIndex={0}
+                aria-label="Open transfer processes"
                 title="Open transfer processes"
                 style={{ cursor: 'pointer', lineHeight: 0 }}
                 onClick={() => navigate('/transfer-processes')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate('/transfer-processes');
+                  }
+                }}
               >
                 <DonutChart data={transferData} withTooltip chartLabel={String(m?.transferTotal ?? 0)} size={160} thickness={26} />
               </span>
@@ -179,6 +182,7 @@ export function DashboardPage() {
         data={assets}
         columns={columns}
         loading={assetsQ.isLoading}
+        error={assetsQ.error}
         getRowKey={(a) => edcId(a)}
         searchText={(a) => `${edcId(a)} ${String(edcProps(a)['name'] ?? '')} ${String(edcProps(a)['idShort'] ?? '')}`}
         searchPlaceholder="Search assets…"

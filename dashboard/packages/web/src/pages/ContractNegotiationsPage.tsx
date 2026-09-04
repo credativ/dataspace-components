@@ -59,7 +59,7 @@ function negotiationDetailFields(n: EdcRecord): DetailField[] {
 
 export function ContractNegotiationsPage() {
   // Live view — poll every 5s so states advance without a manual refresh.
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['contract-negotiations'],
     queryFn: edcApi.contractNegotiations,
     refetchInterval: 5000,
@@ -134,6 +134,7 @@ export function ContractNegotiationsPage() {
       data={rows}
       columns={columns}
       loading={isLoading}
+      error={error}
       getRowKey={(n) => edcId(n)}
       searchText={(n) => `${edcId(n)} ${stateOf(n)} ${counterParty(n)} ${String(n['contractAgreementId'] ?? '')}`}
       searchPlaceholder="Search negotiations…"

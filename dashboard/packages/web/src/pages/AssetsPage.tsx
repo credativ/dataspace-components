@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Stack, Text, Textarea } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconEdit, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,11 +7,12 @@ import { useNavigate } from 'react-router-dom';
 import { edcApi } from '../api';
 import { CopyId } from '../components/CopyId';
 import { DataTable, type Column } from '../components/DataTable';
+import { JsonEditor } from '../components/JsonEditor';
 import { PageHeader } from '../components/PageHeader';
 import { DetailView } from '../components/DetailView';
 import { confirmDelete } from '../lib/confirm';
 import { assetDetailFields } from '../lib/detailFields';
-import { edcId, edcProps, toArray, type EdcRecord } from '../lib/edc';
+import { assetType, edcId, edcProps, toArray, type EdcRecord } from '../lib/edc';
 import { errorMessage, notifyError, notifySuccess } from '../lib/notify';
 
 export function AssetsPage() {
@@ -21,7 +22,7 @@ export function AssetsPage() {
   const [opened, { open, close }] = useDisclosure(false);
   const [editText, setEditText] = useState('');
   const [editOpened, { open: openEdit, close: closeEdit }] = useDisclosure(false);
-  const { data, isLoading, refetch, isFetching } = useQuery({ queryKey: ['assets'], queryFn: edcApi.assets });
+  const { data, isLoading, error, refetch, isFetching } = useQuery({ queryKey: ['assets'], queryFn: edcApi.assets });
 
   const assets = toArray(data);
 
@@ -61,12 +62,7 @@ export function AssetsPage() {
   const columns: Column<EdcRecord>[] = [
     { key: 'id', header: '@id', sortValue: (a) => edcId(a), render: (a) => <CopyId value={edcId(a)} /> },
     { key: 'name', header: 'Name', sortValue: (a) => String(edcProps(a)['name'] ?? ''), render: (a) => String(edcProps(a)['name'] ?? '') },
-    {
-      key: 'type',
-      header: 'Type',
-      sortValue: (a) => String(edcProps(a)['asset_type'] ?? edcProps(a)['AAS Type'] ?? ''),
-      render: (a) => String(edcProps(a)['asset_type'] ?? edcProps(a)['AAS Type'] ?? ''),
-    },
+    { key: 'type', header: 'Type', sortValue: assetType, render: assetType },
     {
       key: 'actions',
       header: '',
@@ -114,6 +110,7 @@ export function AssetsPage() {
         data={assets}
         columns={columns}
         loading={isLoading}
+        error={error}
         getRowKey={(a) => edcId(a)}
         searchText={(a) => `${edcId(a)} ${String(edcProps(a)['name'] ?? '')}`}
         searchPlaceholder="Search assets…"
@@ -132,7 +129,7 @@ export function AssetsPage() {
             Edits the raw JSON-LD asset document and re-submits it (upsert by <code>@id</code>). The connector may
             reject changes to a referenced asset.
           </Text>
-          <Textarea autosize minRows={12} value={editText} onChange={(e) => setEditText(e.currentTarget.value)} styles={{ input: { fontFamily: 'monospace' } }} />
+          <JsonEditor minRows={12} value={editText} onChange={setEditText} />
           <Group justify="flex-end">
             <Button variant="default" onClick={closeEdit}>
               Cancel

@@ -114,6 +114,7 @@ export function ContractsPage() {
         data={contracts}
         columns={columns}
         loading={contractsQ.isLoading}
+        error={contractsQ.error}
         getRowKey={(c) => edcId(c)}
         searchText={(c) => edcId(c)}
         searchPlaceholder="Search contract definitions…"

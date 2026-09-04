@@ -15,6 +15,12 @@ export function edcName(rec: EdcRecord): string {
   return String(props['name'] ?? props['edc:name'] ?? props['id'] ?? edcId(rec));
 }
 
+/** An asset's declared type, tolerating the BaSyx "AAS Type" property name. */
+export function assetType(rec: EdcRecord): string {
+  const props = edcProps(rec);
+  return String(props['asset_type'] ?? props['AAS Type'] ?? '');
+}
+
 /**
  * The EDC management API returns either a bare array or a single object for
  * one-element results; normalize to an array.

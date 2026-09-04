@@ -71,7 +71,7 @@ function agreementDetailFields(a: EdcRecord): DetailField[] {
 }
 
 export function ContractAgreementsPage() {
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['contract-agreements'],
     queryFn: edcApi.contractAgreements,
   });
@@ -182,6 +182,7 @@ export function ContractAgreementsPage() {
       data={rows}
       columns={columns}
       loading={isLoading}
+      error={error}
       getRowKey={(a) => agreementId(a)}
       searchText={(a) => `${agreementId(a)} ${String(a['assetId'] ?? '')} ${String(a['consumerId'] ?? '')} ${String(a['providerId'] ?? '')}`}
       searchPlaceholder="Search agreements…"

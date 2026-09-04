@@ -1,4 +1,5 @@
 import {
+  Alert,
   Card,
   Group,
   Pagination,
@@ -9,8 +10,9 @@ import {
   UnstyledButton,
   Text,
 } from '@mantine/core';
-import { IconChevronDown, IconChevronUp, IconSearch, IconSelector } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronDown, IconChevronUp, IconSearch, IconSelector } from '@tabler/icons-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { errorMessage } from '../lib/notify';
 import { EmptyState } from './EmptyState';
 
 export interface Column<T> {
@@ -27,6 +29,8 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   getRowKey: (row: T, index: number) => string;
   loading?: boolean;
+  /** When set (e.g. the useQuery error), an inline alert replaces the table body. */
+  error?: unknown;
   /** Returns the text a row is matched against when searching. Omit to hide search. */
   searchText?: (row: T) => string;
   searchPlaceholder?: string;
@@ -43,6 +47,7 @@ export function DataTable<T>({
   columns,
   getRowKey,
   loading = false,
+  error,
   searchText,
   searchPlaceholder = 'Search…',
   pageSize = 10,
@@ -144,11 +149,33 @@ export function DataTable<T>({
                   ))}
                 </Table.Tr>
               ))
+            ) : error && data.length === 0 ? (
+              // Only when there is nothing to show — keep any stale rows visible
+              // through a transient refetch/poll failure rather than flashing an error.
+              <Table.Tr>
+                <Table.Td colSpan={columns.length}>
+                  <Alert color="red" icon={<IconAlertTriangle size={16} />} title="Failed to load data">
+                    {errorMessage(error)}
+                  </Alert>
+                </Table.Td>
+              </Table.Tr>
             ) : pageRows.length > 0 ? (
               pageRows.map((row, i) => (
                 <Table.Tr
                   key={getRowKey(row, i)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
+                  role={onRowClick ? 'button' : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
                   style={onRowClick ? { cursor: 'pointer' } : undefined}
                 >
                   {columns.map((c) => (

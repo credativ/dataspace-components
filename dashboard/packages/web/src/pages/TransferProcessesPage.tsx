@@ -60,7 +60,7 @@ function transferDetailFields(t: EdcRecord): DetailField[] {
 
 export function TransferProcessesPage() {
   // Live view — poll every 5s so states advance without a manual refresh.
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['transfer-processes'],
     queryFn: edcApi.transferProcesses,
     refetchInterval: 5000,
@@ -162,6 +162,7 @@ export function TransferProcessesPage() {
       data={rows}
       columns={columns}
       loading={isLoading}
+      error={error}
       getRowKey={(t) => edcId(t)}
       searchText={(t) => `${edcId(t)} ${stateOf(t)} ${String(t['assetId'] ?? '')} ${String(t['transferType'] ?? '')}`}
       searchPlaceholder="Search transfers…"

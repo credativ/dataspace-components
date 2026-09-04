@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { RouteError } from './components/RouteError';
 import { AgreementsPage } from './pages/AgreementsPage';
 import { AssetsPage } from './pages/AssetsPage';
 import { CatalogPage } from './pages/CatalogPage';
@@ -21,10 +22,11 @@ import { ParticipantsPage } from './pages/identityhub/ParticipantsPage';
 import { TemplatesPage } from './pages/identityhub/TemplatesPage';
 
 const routes: RouteObject[] = [
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
   {
     path: '/',
     element: <Layout />,
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'assets', element: <AssetsPage /> },

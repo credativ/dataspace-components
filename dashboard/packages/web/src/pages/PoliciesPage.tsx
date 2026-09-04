@@ -1,4 +1,4 @@
-import { Button, Card, Group, Modal, Select, SimpleGrid, Stack, TextInput, Textarea, Title } from '@mantine/core';
+import { Button, Card, Group, Modal, Select, SimpleGrid, Stack, TextInput, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { edcApi } from '../api';
 import { CopyId } from '../components/CopyId';
 import { DataTable, type Column } from '../components/DataTable';
+import { JsonEditor } from '../components/JsonEditor';
 import { DetailView, type DetailField } from '../components/DetailView';
 import { PageHeader } from '../components/PageHeader';
 import { RequestTraces } from '../components/RequestTraces';
@@ -47,7 +48,7 @@ export function PoliciesPage() {
   const [detail, setDetail] = useState<EdcRecord | null>(null);
   const [opened, { open, close }] = useDisclosure(false);
 
-  const { data, isLoading } = useQuery({ queryKey: ['policies'], queryFn: edcApi.policies });
+  const { data, isLoading, error } = useQuery({ queryKey: ['policies'], queryFn: edcApi.policies });
   const templatesQ = useQuery({ queryKey: ['policy-templates'], queryFn: edcApi.policyTemplates });
 
   const selectedTemplate = useMemo(
@@ -163,7 +164,7 @@ export function PoliciesPage() {
             ))}
           </SimpleGrid>
         )}
-        <Textarea autosize minRows={8} value={json} onChange={(e) => setJson(e.currentTarget.value)} styles={{ input: { fontFamily: 'monospace' } }} />
+        <JsonEditor value={json} onChange={setJson} />
         <Group justify="flex-end" mt="sm">
           <Button onClick={() => create.mutate(json)} loading={create.isPending}>
             Create
@@ -176,6 +177,7 @@ export function PoliciesPage() {
         data={policies}
         columns={columns}
         loading={isLoading}
+        error={error}
         getRowKey={(p) => edcId(p)}
         searchText={(p) => edcId(p)}
         searchPlaceholder="Search policies…"
