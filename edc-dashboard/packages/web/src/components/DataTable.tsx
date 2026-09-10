@@ -1,5 +1,6 @@
 import {
   Alert,
+  Button,
   Card,
   Group,
   Pagination,
@@ -22,6 +23,7 @@ export interface Column<T> {
   /** Provide to make the column sortable. */
   sortValue?: (row: T) => string | number;
   width?: number | string;
+  minWidth?: number | string;
 }
 
 interface DataTableProps<T> {
@@ -35,6 +37,7 @@ interface DataTableProps<T> {
   searchText?: (row: T) => string;
   searchPlaceholder?: string;
   pageSize?: number;
+  minWidth?: number;
   toolbar?: ReactNode;
   emptyTitle?: string;
   emptyMessage?: string;
@@ -54,6 +57,7 @@ export function DataTable<T>({
   searchText,
   searchPlaceholder = 'Search…',
   pageSize = 10,
+  minWidth,
   toolbar,
   emptyTitle,
   emptyMessage,
@@ -93,19 +97,25 @@ export function DataTable<T>({
     setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
 
   return (
-    <Card p={0}>
+    <Card p={0} style={{ minWidth: 0 }}>
+      {Boolean(error) && data.length > 0 && (
+        <Alert color="yellow" m="sm" icon={<IconAlertTriangle size={16} />} title="Refresh failed — displayed data may be out of date">
+          {errorMessage(error)}
+        </Alert>
+      )}
       {(searchText || toolbar) && (
-        <Group justify="space-between" p="sm" wrap="nowrap">
+        <Group justify="space-between" p="sm" wrap="wrap">
           {searchText ? (
             <TextInput
               leftSection={<IconSearch size={16} />}
               placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
               value={query}
               onChange={(e) => {
                 setQuery(e.currentTarget.value);
                 setPage(1);
               }}
-              style={{ minWidth: 240 }}
+              style={{ flex: '0 1 360px', minWidth: 0, maxWidth: '100%' }}
             />
           ) : (
             <div />
@@ -114,12 +124,12 @@ export function DataTable<T>({
         </Group>
       )}
 
-      <ScrollArea>
-        <Table striped highlightOnHover>
+      {(loading || pageRows.length > 0) && <ScrollArea>
+        <Table striped highlightOnHover style={{ minWidth }}>
           <Table.Thead>
             <Table.Tr>
               {columns.map((c) => (
-                <Table.Th key={c.key} style={{ width: c.width }}>
+                <Table.Th key={c.key} style={{ width: c.width, minWidth: c.minWidth }}>
                   {c.sortValue ? (
                     <UnstyledButton onClick={() => toggleSort(c.key)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       <Text size="sm" fw={600}>
@@ -153,17 +163,7 @@ export function DataTable<T>({
                   ))}
                 </Table.Tr>
               ))
-            ) : error && data.length === 0 ? (
-              // Only when there is nothing to show — keep any stale rows visible
-              // through a transient refetch/poll failure rather than flashing an error.
-              <Table.Tr>
-                <Table.Td colSpan={columns.length}>
-                  <Alert color="red" icon={<IconAlertTriangle size={16} />} title="Failed to load data">
-                    {errorMessage(error)}
-                  </Alert>
-                </Table.Td>
-              </Table.Tr>
-            ) : pageRows.length > 0 ? (
+            ) : (
               pageRows.map((row, i) => (
                 <Table.Tr
                   key={getRowKey(row, i)}
@@ -171,7 +171,7 @@ export function DataTable<T>({
                   onKeyDown={
                     onRowClick
                       ? (e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault();
                             onRowClick(row);
                           }
@@ -183,28 +183,34 @@ export function DataTable<T>({
                   style={onRowClick ? { cursor: 'pointer' } : undefined}
                 >
                   {columns.map((c) => (
-                    <Table.Td key={c.key} style={{ width: c.width }}>
+                    <Table.Td key={c.key} style={{ width: c.width, minWidth: c.minWidth }}>
                       {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? '')}
                     </Table.Td>
                   ))}
                 </Table.Tr>
               ))
-            ) : (
-              <Table.Tr>
-                <Table.Td colSpan={columns.length}>
-                  <EmptyState
-                    title={emptyTitle ?? 'No results'}
-                    message={emptyMessage}
-                    // Only offer the create/next-step CTA on a genuinely empty
-                    // list, not when a search simply matched nothing.
-                    action={query.trim() ? undefined : emptyAction}
-                  />
-                </Table.Td>
-              </Table.Tr>
             )}
           </Table.Tbody>
         </Table>
-      </ScrollArea>
+      </ScrollArea>}
+
+      {!loading && pageRows.length === 0 && (
+        error && data.length === 0 ? (
+          <Alert color="red" m="sm" icon={<IconAlertTriangle size={16} />} title="Failed to load data">
+            {errorMessage(error)}
+          </Alert>
+        ) : (
+          <EmptyState
+            title={query.trim() ? `No results for ‘${query.trim()}’` : emptyTitle ?? 'No results'}
+            message={query.trim() ? 'Try another search or clear it to see all loaded records.' : emptyMessage}
+            action={query.trim() ? <Button variant="light" onClick={() => { setQuery(''); setPage(1); }}>Clear search</Button> : emptyAction}
+          />
+        )
+      )}
+
+      {!loading && (!error || data.length > 0) && searchText && (
+        <Text size="xs" c="dimmed" px="sm" py="xs" aria-live="polite">{filtered.length} of {data.length} loaded records</Text>
+      )}
 
       {!loading && filtered.length > pageSize && (
         <Group justify="flex-end" p="sm">

@@ -29,6 +29,7 @@ export function CopyId({ value, truncate = false }: CopyIdProps) {
             variant="subtle"
             color="gray"
             size="sm"
+            aria-label={copied ? 'Copied ID' : `Copy ID ${value}`}
             onClick={(e) => {
               e.stopPropagation();
               copy();
@@ -45,7 +46,7 @@ export function CopyId({ value, truncate = false }: CopyIdProps) {
     return (
       <Group gap={4} wrap="nowrap" align="center">
         <Tooltip label={value} withArrow multiline maw={480} events={{ hover: true, focus: true, touch: true }}>
-          <Text size="sm" ff="monospace" style={{ whiteSpace: 'nowrap' }}>
+          <Text tabIndex={0} size="sm" ff="monospace" style={{ whiteSpace: 'nowrap' }}>
             {middleTruncate(value)}
           </Text>
         </Tooltip>

@@ -1,6 +1,6 @@
-import { Badge, Button, Group, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
-import { IconAlertTriangle, IconBan, IconPlayerPause, IconPlayerPlay, IconRefresh, IconServerOff } from '@tabler/icons-react';
+import { Alert, Badge, Button, Group, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
+import { useDisclosure, useDocumentVisibility } from '@mantine/hooks';
+import { IconAlertTriangle, IconBan, IconPlayerPause, IconPlayerPlay, IconServerOff } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { TransferAction } from '@edc-dashboard/shared';
@@ -9,6 +9,7 @@ import { CopyId } from '../components/CopyId';
 import { DataTable, type Column } from '../components/DataTable';
 import { DetailView, type DetailField } from '../components/DetailView';
 import { PageHeader } from '../components/PageHeader';
+import { LastUpdated, RefreshControls } from '../components/RefreshControls';
 import { edcId, toArray, type EdcRecord } from '../lib/edc';
 import { errorMessage, notifyError, notifySuccess } from '../lib/notify';
 
@@ -59,13 +60,14 @@ function transferDetailFields(t: EdcRecord): DetailField[] {
 }
 
 export function TransferProcessesPage() {
-  // Live view — poll every 5s so states advance without a manual refresh.
-  const { data, isLoading, error, refetch, isFetching } = useQuery({
+  const [paused, setPaused] = useState(false);
+  const visibility = useDocumentVisibility();
+  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ['transfer-processes'],
     queryFn: edcApi.transferProcesses,
-    refetchInterval: 5000,
+    refetchInterval: !paused && visibility === 'visible' ? 5000 : false,
   });
-  const [detail, setDetail] = useState<EdcRecord | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [opened, { open, close }] = useDisclosure(false);
   const [pending, setPending] = useState<{ t: EdcRecord; action: TransferAction } | null>(null);
   const [reason, setReason] = useState('');
@@ -92,22 +94,24 @@ export function TransferProcessesPage() {
   });
 
   const transfers = toArray(data?.data);
+  const detail = transfers.find((transfer) => edcId(transfer) === detailId);
   // Split by this connector's role in each transfer (EDC sets type CONSUMER/PROVIDER).
   const asConsumer = transfers.filter((t) => String(t['type'] ?? '') === 'CONSUMER');
   const asProvider = transfers.filter((t) => String(t['type'] ?? '') === 'PROVIDER');
 
   // Columns without the Type column — the section already conveys the role.
   const columns: Column<EdcRecord>[] = [
-    { key: 'id', header: 'Transfer @id', sortValue: edcId, render: (t) => <CopyId value={edcId(t)} /> },
+    { key: 'id', header: 'Transfer @id', minWidth: 220, sortValue: edcId, render: (t) => <CopyId value={edcId(t)} truncate /> },
     {
       key: 'state',
       header: 'State',
+      minWidth: 150,
       sortValue: stateOf,
       render: (t) => {
         const state = stateOf(t);
         const err = t['errorDetail'] ?? t['edc:errorDetail'];
         const badge = (
-          <Badge color={stateColor(state)} variant="light" leftSection={err ? <IconAlertTriangle size={12} /> : undefined}>
+          <Badge style={{ maxWidth: 'none', flexShrink: 0 }} color={stateColor(state)} variant="light" leftSection={err ? <IconAlertTriangle size={12} /> : undefined}>
             {state}
           </Badge>
         );
@@ -120,13 +124,13 @@ export function TransferProcessesPage() {
         );
       },
     },
-    { key: 'transferType', header: 'Transfer type', sortValue: (t) => String(t['transferType'] ?? ''), render: (t) => String(t['transferType'] ?? '—') },
-    { key: 'assetId', header: 'Asset', sortValue: (t) => String(t['assetId'] ?? ''), render: (t) => String(t['assetId'] ?? '—') },
-    { key: 'updated', header: 'Updated (UTC)', sortValue: (t) => Number(t['stateTimestamp'] ?? 0), render: updatedAt },
+    { key: 'transferType', header: 'Transfer type', minWidth: 130, sortValue: (t) => String(t['transferType'] ?? ''), render: (t) => String(t['transferType'] ?? '—') },
+    { key: 'assetId', header: 'Asset', minWidth: 220, sortValue: (t) => String(t['assetId'] ?? ''), render: (t) => <CopyId value={String(t['assetId'] ?? '')} truncate /> },
+    { key: 'updated', header: 'Updated (UTC)', minWidth: 170, sortValue: (t) => Number(t['stateTimestamp'] ?? 0), render: updatedAt },
     {
       key: 'actions',
       header: '',
-      width: 300,
+      minWidth: 230,
       render: (t) => {
         const s = stateOf(t);
         return (
@@ -159,6 +163,7 @@ export function TransferProcessesPage() {
 
   const renderTable = (rows: EdcRecord[], emptyMsg: string) => (
     <DataTable
+      minWidth={1120}
       data={rows}
       columns={columns}
       loading={isLoading}
@@ -168,7 +173,7 @@ export function TransferProcessesPage() {
       searchPlaceholder="Search transfers…"
       emptyTitle="No transfer processes"
       emptyMessage={emptyMsg}
-      onRowClick={(t) => { setDetail(t); open(); }}
+      onRowClick={(t) => { setDetailId(edcId(t)); open(); }}
     />
   );
 
@@ -178,16 +183,15 @@ export function TransferProcessesPage() {
         title="Transfer Processes"
         description="Live transfer processes on this connector, split by this connector's role. Click a row for the details."
         actions={
-          <Button variant="light" leftSection={<IconRefresh size={16} />} onClick={() => void refetch()} loading={isFetching}>
-            Refresh
-          </Button>
+          <RefreshControls seconds={5} paused={paused} onToggle={() => setPaused((value) => !value)} onRefresh={() => void refetch()} fetching={isFetching} />
         }
       />
 
+      <LastUpdated at={dataUpdatedAt} />
       <Stack gap="xs">
         <Group gap="xs">
           <Title order={5}>As Consumer</Title>
-          <Badge variant="light" color="blue">{asConsumer.length}</Badge>
+          <Badge variant="light" color="blue">{data ? asConsumer.length : '—'}</Badge>
         </Group>
         <Text size="sm" c="dimmed">Transfers where this connector pulls/receives data from a provider.</Text>
         {renderTable(asConsumer, 'This connector has not started any transfers as a consumer yet.')}
@@ -196,14 +200,15 @@ export function TransferProcessesPage() {
       <Stack gap="xs">
         <Group gap="xs">
           <Title order={5}>As Provider</Title>
-          <Badge variant="light" color="grape">{asProvider.length}</Badge>
+          <Badge variant="light" color="grape">{data ? asProvider.length : '—'}</Badge>
         </Group>
         <Text size="sm" c="dimmed">Transfers where this connector serves data to a consumer.</Text>
         {renderTable(asProvider, 'No consumer has run a transfer against this connector yet.')}
       </Stack>
 
       <Modal opened={opened} onClose={close} title="Transfer process details" size="lg">
-        {detail && <DetailView fields={transferDetailFields(detail)} raw={detail} />}
+        {error && <Alert color="yellow" mb="md">Refresh failed. These details may be out of date.</Alert>}
+        {detail ? <DetailView fields={transferDetailFields(detail)} raw={detail} /> : <Text>This transfer is no longer in the loaded results.</Text>}
       </Modal>
 
       <Modal

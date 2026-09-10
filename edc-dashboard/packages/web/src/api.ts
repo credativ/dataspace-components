@@ -80,7 +80,13 @@ export const edcApi = {
   contractNegotiations: () => api.get<ApiResult>('/negotiations').then((r) => r.data),
   terminateNegotiation: (id: string, reason?: string) =>
     api.post<ApiResult>(`/negotiations/${encodeURIComponent(id)}/terminate`, { reason: reason ?? '' }).then((r) => r.data),
-  transferProcesses: () => api.get<ApiResult>('/transfers').then((r) => r.data),
+  transferProcesses: async () => {
+    const { data } = await api.get<ApiResult>('/transfers');
+    if (data.status !== 200 || !Array.isArray(data.data)) {
+      throw new Error(data.message ?? 'Failed to load transfer processes');
+    }
+    return data;
+  },
   transferAction: (id: string, action: TransferAction, reason?: string) =>
     api.post<ApiResult>(`/transfers/${encodeURIComponent(id)}/${action}`, { reason: reason ?? '' }).then((r) => r.data),
   startTransfer: (input: StartTransferInput) => api.post<ApiResult>('/transfers/start', input).then((r) => r.data),
