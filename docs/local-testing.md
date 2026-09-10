@@ -62,7 +62,7 @@ Builds everything, mirroring what CI runs, just containerized:
 | Step | Runs | Equivalent to |
 |---|---|---|
 | `gradle-build` | `./gradlew build` inside `eclipse-temurin:17`, `connector/` bind-mounted, Gradle cache in a named volume | `ci-connector.yml` |
-| `npm-build` | `npm ci` inside `node:24.10.0-trixie-slim`, `dashboard/` bind-mounted | `ci-dashboard.yml` |
+| `npm-build` | `npm ci` inside `node:24.10.0-trixie-slim`, `edc-dashboard/` bind-mounted | `ci-edc-dashboard.yml` |
 | `seeders-build` | per seeder (`issuer-seeder`, `participant-seeder`, `provider-seeder`): `pip install` + `python -m compileall -q .` inside `python:3.12-slim` | `ci-seeders.yml` |
 
 **What it tests:** that the connector's Java modules compile and pass their
@@ -79,7 +79,7 @@ cleanly. It does **not** run the dashboard's own tests (it has none — see
   identity-hub, issuerservice, registrationservice, all extensions, ~40
   Gradle test suites) takes on the order of minutes, a warm-cache rebuild
   ~2 minutes.
-- Build output (`connector/*/build/`, `dashboard/node_modules/`) lands on the
+- Build output (`connector/*/build/`, `edc-dashboard/node_modules/`) lands on the
   host via the bind mount, owned by the container's user. On this repo's
   Docker Desktop/Lima setups that has consistently come out owned by the
   host user; on native Linux hosts it can come out root-owned (the container
@@ -101,7 +101,7 @@ release pipeline):
 | `connector` | `build` (needs the jar) | `connector/Dockerfile` |
 | `identity-hub` | `build` | `connector/identity-hub/src/main/docker/Dockerfile` |
 | `issuerservice` | `build` | `connector/issuerservice/src/main/docker/Dockerfile` |
-| `dashboard` | — (self-contained) | `dashboard/Dockerfile` |
+| `edc-dashboard` | — (self-contained) | `edc-dashboard/Dockerfile` |
 | `issuer-seeder` | — (self-contained) | `seeders/issuer-seeder/Dockerfile` |
 | `participant-seeder` | — (self-contained) | `seeders/participant-seeder/Dockerfile` |
 
@@ -144,7 +144,7 @@ now runnable with one command and no local `helm`/`ct` install:
 **What it tests:** pure template rendering — no cluster, no images, no
 running pods. It catches broken YAML, missing required values, and template
 logic regressions (this is exactly what caught a real bug while this target
-was being built: `charts/connector/tests/edc_system_toggle_test.yaml` asserts
+was being built: `charts/connector/tests/edc_dashboard_toggle_test.yaml` asserts
 the dashboard's Postgres wiring and CA-trust init containers, catching template
 logic regressions the next time anyone touches the chart).
 
@@ -163,10 +163,10 @@ manual copy-paste commands against a pre-existing cluster:
 
 1. `kind create cluster --name $(KIND_CLUSTER)` (default `dataspace-components`) — skipped if a cluster of that name already exists. Explicitly named, never the bare default `kind` cluster, so it can't clobber an unrelated kind cluster already on the machine.
 2. `kind load docker-image` all 6 images into it (no registry pull needed — matches `pullPolicy: IfNotPresent`).
-3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources). No MongoDB operator is needed: the dashboard (`edcSystem`) shares the connector's CNPG cluster via a declaratively-provisioned `Database`/`DatabaseRole`. Vault is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
+3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources). No MongoDB operator is needed: the dashboard (`edcDashboard`) shares the connector's CNPG cluster via a declaratively-provisioned `Database`/`DatabaseRole`. Vault is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
 4. `helm upgrade --install dataspace-core charts/dataspace-core` with the chart's own documented dev values file (`values/values.example.core.yaml`), a small `values/values.e2e.yaml` overlay with minimal seed definitions, and local image tags.
 5. Installs the **official BaSyx Go** chart (`basyx/basyx` from `https://eclipse-basyx.github.io/charts/`) as a separate `basyx` release, using the lean `hack/basyx-values.e2e.yaml` overlay (only the unsecured Go AAS Environment — which bundles the AAS/Submodel/CD APIs — plus a single-instance CNPG database; Keycloak/web-UI/registries off), then seeds demo AAS content (`hack/basyx/demo/*.json`). This gives the dashboard's asset picker a real BaSyx server to browse. Prerequisites installed here: **cert-manager** (the Go chart always renders a cert-manager Issuer) and the shared cnpg operator; the Go AAS Environment image is pre-loaded into kind (`make basyx-image-load`).
-6. `helm upgrade --install edc charts/connector` with `edcSystem` (dashboard) and `participantSeeder` enabled, its own `values/values.e2e.yaml` overlay, and local image tags. The dashboard's Postgres database/role/credentials are provisioned automatically on the shared CNPG cluster — no database passwords to set; `edcSystem.basyx.serverUrl` is pointed at the BaSyx Go AAS Environment (`http://basyx-aas-environment:8082/aas-environment` — the Go service serves its API under the `/aas-environment` context path).
+6. `helm upgrade --install edc charts/connector` with `edcDashboard` (dashboard) and `participantSeeder` enabled, its own `values/values.e2e.yaml` overlay, and local image tags. The dashboard's Postgres database/role/credentials are provisioned automatically on the shared CNPG cluster — no database passwords to set; `edcDashboard.basyx.serverUrl` is pointed at the BaSyx Go AAS Environment (`http://basyx-aas-environment:8082/aas-environment` — the Go service serves its API under the `/aas-environment` context path).
 7. `helm test dataspace-core` and `helm test edc` — the actual pass/fail signal, driven by the `templates/tests/*.yaml` liveness hooks already shipped in each chart.
 
 ### Auto-seeding coverage
@@ -357,7 +357,7 @@ boundary as `make e2e`).
 
 Opt-in, heavier sibling of `make e2e-vc` that closes its remaining gap: a
 second participant (`participant-b`, its own release/namespace/hostname,
-`edcSystem`/dashboard disabled to save resources — not needed for
+`edcDashboard`/dashboard disabled to save resources — not needed for
 this test) and a real DSP **catalog → negotiation → transfer** between the
 two connectors against a synthetic in-cluster `HttpData` asset, under three
 ODRL policies. **Standalone, not layered on top of a prior `make e2e-vc`
@@ -449,7 +449,7 @@ flow against actual BaSyx-backed assets.
 - A **third full connector stack** (participant-b) on the same single-node
   `kind` cluster is a meaningfully heavier resource footprint than
   `make e2e-vc` — see the CPU "Resource note" above; disabling
-  `edcSystem` for participant-b (no dashboard) is a deliberate
+  `edcDashboard` for participant-b (no dashboard) is a deliberate
   mitigation, not just a simplification.
 
 ### `make e2e-clean`

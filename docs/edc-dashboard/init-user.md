@@ -75,14 +75,14 @@ The credentials are stored in a Kubernetes Secret and injected into the Dashboar
 Deployment as environment variables.
 
 ```yaml
-edcSystem:
+edcDashboard:
   initialUser:
     email: admin@example.com
     username: Admin
     password: changeme
 ```
 
-The Secret (`templates/edcSystem/init-user.secret.yaml`) maps these values to the
+The Secret (`templates/edcDashboard/init-user.secret.yaml`) maps these values to the
 `INIT_USER_*` keys and is mounted via `envFrom` in the Deployment.
 
 ## Local Development
@@ -91,7 +91,7 @@ The Secret (`templates/edcSystem/init-user.secret.yaml`) maps these values to th
 INIT_USER_EMAIL=admin@example.com \
 INIT_USER_PASSWORD=changeme \
 INIT_USER_NAME=Admin \
-DATABASE_URL=postgres://edcsystem:secret@localhost:5432/edcsystem \
+DATABASE_URL=postgres://edcdashboard:secret@localhost:5432/edcdashboard \
 npm run dev:server
 ```
 

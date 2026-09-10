@@ -29,7 +29,7 @@ the topic you need.
 
 | Document | What it covers |
 |---|---|
-| [dashboard/init-user.md](dashboard/init-user.md) | How the dashboard seeds the initial admin user |
+| [edc-dashboard/init-user.md](edc-dashboard/init-user.md) | How the dashboard seeds the initial admin user |
 
 ## Interoperability & compatibility
 

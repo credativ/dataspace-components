@@ -40,7 +40,7 @@ images:
   issuerservice:      { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
 
   # Independently versioned component (own release line).
-  dashboard:          { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
+  edc-dashboard:      { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
 
   # Seeders: pin a concrete snapshot tag when releasing rather than a moving tag.
   issuer-seeder:      { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }

@@ -89,7 +89,7 @@ The project consists of four core areas:
 | Directory | Description |
 |---|---|
 | [`connector/`](connector/) | Java-based EDC connector (provider + consumer, Identity Hub, Issuer Service) |
-| [`dashboard/`](dashboard/) | TypeScript dashboard (React SPA + Fastify backend, PostgreSQL) |
+| [`edc-dashboard/`](edc-dashboard/) | TypeScript dashboard (React SPA + Fastify backend, PostgreSQL) |
 | [`seeders/`](seeders/) | Seeder tools (issuer, participant, provider) |
 | [`charts/`](charts/) | Kubernetes Helm charts for deployment |
 | [`docs/`](docs/) | Architecture, quick-start, and policy documentation |
@@ -113,7 +113,7 @@ Each area has its own README with build, configuration, and usage details:
 | Component | What it is | Details |
 |---|---|---|
 | **Connector** | Java/EDC runtimes (provider + consumer connector, Identity Hub, Issuer Service) and shared extensions. Includes local build & run instructions. | [`connector/README.md`](connector/README.md) |
-| **Dashboard** | TypeScript web UI (React SPA + Fastify, PostgreSQL) for managing assets, policies, contracts, catalog, negotiations, and transfers. Includes the environment-variable reference. | [`dashboard/README.md`](dashboard/README.md) |
+| **Dashboard** | TypeScript web UI (React SPA + Fastify, PostgreSQL) for managing assets, policies, contracts, catalog, negotiations, and transfers. Includes the environment-variable reference. | [`edc-dashboard/README.md`](edc-dashboard/README.md) |
 | **Seeders** | Python tools that bootstrap the issuer, participants, and provider assets/policies. | [`seeders/`](seeders/), [`docs/auto-seeding.md`](docs/auto-seeding.md) |
 | **Charts** | Kubernetes Helm charts for deploying the components above. | [`charts/README.md`](charts/README.md) |
 

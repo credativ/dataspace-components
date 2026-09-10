@@ -1,28 +1,28 @@
-{{- if .Values.edcSystem.enabled }}
+{{- if .Values.edcDashboard.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "edc-connector-edc-system.fullname" . }}
+  name: {{ include "edc-connector-edc-dashboard.fullname" . }}
   labels:
-    {{- include "edc-connector-edc-system.labels" . | nindent 4 }}
+    {{- include "edc-connector-edc-dashboard.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.edcSystem.autoscaling.enabled }}
-  replicas: {{ .Values.edcSystem.replicaCount }}
+  {{- if not .Values.edcDashboard.autoscaling.enabled }}
+  replicas: {{ .Values.edcDashboard.replicaCount }}
   {{- end }}
   selector:
     matchLabels:
-      {{- include "edc-connector-edc-system.selectorLabels" . | nindent 6 }}
+      {{- include "edc-connector-edc-dashboard.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       annotations:
         # Automatically redeploy the pod on config changes
-        checksum/secret: {{ include (print $.Template.BasePath "/edcSystem/secret.yaml") . | sha256sum }}
-      {{- with .Values.edcSystem.podAnnotations }}
+        checksum/secret: {{ include (print $.Template.BasePath "/edcDashboard/secret.yaml") . | sha256sum }}
+      {{- with .Values.edcDashboard.podAnnotations }}
         {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
-        {{- include "edc-connector-edc-system.labels" . | nindent 8 }}
-        {{- with .Values.edcSystem.podLabels }}
+        {{- include "edc-connector-edc-dashboard.labels" . | nindent 8 }}
+        {{- with .Values.edcDashboard.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
@@ -30,8 +30,8 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "edc-connector-edc-system.serviceAccountName" . }}
-      {{- with .Values.edcSystem.podSecurityContext }}
+      serviceAccountName: {{ include "edc-connector-edc-dashboard.serviceAccountName" . }}
+      {{- with .Values.edcDashboard.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -39,10 +39,10 @@ spec:
       initContainers:
         {{- if .Values.waitForDb.enabled }}
         # Wait for the shared CNPG cluster to accept connections and for the
-        # declaratively-provisioned edcsystem role/database to be reconciled,
+        # declaratively-provisioned edcdashboard role/database to be reconciled,
         # so the app never races the cluster bootstrap on startup.
         {{- include "common.waitForPostgres" (dict "host" (printf "%s-rw" (include "edc-connector.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
-        {{- include "common.waitForPostgresAuth" (dict "host" (printf "%s-rw" (include "edc-connector.fullname" .)) "database" "edcsystem" "secretName" (printf "%s-db-credentials" (include "edc-connector-edc-system.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
+        {{- include "common.waitForPostgresAuth" (dict "host" (printf "%s-rw" (include "edc-connector.fullname" .)) "database" "edcdashboard" "secretName" (printf "%s-db-credentials" (include "edc-connector-edc-dashboard.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
         {{- end }}
         {{- if .Values.global.customCaCertificates }}
         # The Java components (edc-connector, identity-hub, issuerservice) trust
@@ -68,62 +68,62 @@ spec:
         {{- end }}
       {{- end }}
       containers:
-        - name: edc-system
-          {{- with .Values.edcSystem.securityContext }}
+        - name: edc-dashboard
+          {{- with .Values.edcDashboard.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          image: "{{ .Values.edcSystem.image.repository }}:{{ .Values.edcSystem.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.edcSystem.image.pullPolicy }}
+          image: "{{ .Values.edcDashboard.image.repository }}:{{ .Values.edcDashboard.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.edcDashboard.image.pullPolicy }}
           envFrom:
             - secretRef:
-                name: {{ include "edc-connector-edc-system.fullname" . }}-config
+                name: {{ include "edc-connector-edc-dashboard.fullname" . }}-config
             - secretRef:
-                name: {{ include "edc-connector-edc-system.fullname" . }}-initial-user
+                name: {{ include "edc-connector-edc-dashboard.fullname" . }}-initial-user
           env:
             - name: PGUSER
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "edc-connector-edc-system.fullname" . }}-db-credentials
+                  name: {{ include "edc-connector-edc-dashboard.fullname" . }}-db-credentials
                   key: username
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "edc-connector-edc-system.fullname" . }}-db-credentials
+                  name: {{ include "edc-connector-edc-dashboard.fullname" . }}-db-credentials
                   key: password
             {{- if .Values.global.customCaCertificates }}
             - name: NODE_EXTRA_CA_CERTS
               value: /cacerts/ca-bundle.pem
             {{- end }}
-            {{- range $key, $value := .Values.edcSystem.additionalVars }}
+            {{- range $key, $value := .Values.edcDashboard.additionalVars }}
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
           ports:
             - name: http
-              containerPort: {{ .Values.edcSystem.service.port }}
+              containerPort: {{ .Values.edcDashboard.service.port }}
               protocol: TCP
-          {{- with .Values.edcSystem.resources }}
+          {{- with .Values.edcDashboard.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if or .Values.edcSystem.volumeMounts .Values.global.customCaCertificates .Values.edcSystem.policyTemplates }}
+          {{- if or .Values.edcDashboard.volumeMounts .Values.global.customCaCertificates .Values.edcDashboard.policyTemplates }}
           volumeMounts:
             {{- if .Values.global.customCaCertificates }}
             - name: ca-bundle
               mountPath: /cacerts
               readOnly: true
             {{- end }}
-            {{- if .Values.edcSystem.policyTemplates }}
+            {{- if .Values.edcDashboard.policyTemplates }}
             - name: policy-templates
               mountPath: /app/policy-templates
               readOnly: true
             {{- end }}
-            {{- with .Values.edcSystem.volumeMounts }}
+            {{- with .Values.edcDashboard.volumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- end }}
-      {{- if or .Values.edcSystem.volumes .Values.global.customCaCertificates .Values.edcSystem.policyTemplates }}
+      {{- if or .Values.edcDashboard.volumes .Values.global.customCaCertificates .Values.edcDashboard.policyTemplates }}
       volumes:
         {{- if .Values.global.customCaCertificates }}
         - name: cacerts-src
@@ -132,24 +132,24 @@ spec:
         - name: ca-bundle
           emptyDir: {}
         {{- end }}
-        {{- if .Values.edcSystem.policyTemplates }}
+        {{- if .Values.edcDashboard.policyTemplates }}
         - name: policy-templates
           configMap:
-            name: {{ include "edc-connector-edc-system.fullname" . }}-policy-templates
+            name: {{ include "edc-connector-edc-dashboard.fullname" . }}-policy-templates
         {{- end }}
-        {{- with .Values.edcSystem.volumes }}
+        {{- with .Values.edcDashboard.volumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       {{- end }}
-      {{- with .Values.edcSystem.nodeSelector }}
+      {{- with .Values.edcDashboard.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.edcSystem.affinity }}
+      {{- with .Values.edcDashboard.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.edcSystem.tolerations }}
+      {{- with .Values.edcDashboard.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

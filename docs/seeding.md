@@ -2,7 +2,7 @@
 
 The Dataspace provides a browser-based Issuer Seeder Dashboard that lets administrators configure the Issuer Service without directly accessing its REST APIs.
 
-> **Note:** A companion Participant Seeder web UI used to exist alongside the EDC Connector. It is no longer deployed (the chart wiring was removed); its functionality now lives in the main [Dashboard](../dashboard) (see [`docs/dashboard/init-user.md`](dashboard/init-user.md)). Participant seeding at deploy time is handled by the auto-seeding Job — see [`docs/auto-seeding.md`](auto-seeding.md).
+> **Note:** A companion Participant Seeder web UI used to exist alongside the EDC Connector. It is no longer deployed (the chart wiring was removed); its functionality now lives in the main [Dashboard](../edc-dashboard) (see [`docs/edc-dashboard/init-user.md`](edc-dashboard/init-user.md)). Participant seeding at deploy time is handled by the auto-seeding Job — see [`docs/auto-seeding.md`](auto-seeding.md).
 
 The Issuer Seeder Dashboard runs as a dedicated container alongside the Issuer Service (in the `dataspace-core` chart) and provides a web UI for managing the Issuer Service.
 

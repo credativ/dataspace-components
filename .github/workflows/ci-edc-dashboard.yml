@@ -1,12 +1,12 @@
-name: CI - dashboard
+name: CI - edc-dashboard
 
 on:
   push:
     branches: [main]
-    paths: ['dashboard/**']
+    paths: ['edc-dashboard/**']
   pull_request:
     branches: [main]
-    paths: ['dashboard/**']
+    paths: ['edc-dashboard/**']
   workflow_dispatch: {}
 
 concurrency:
@@ -18,14 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: dashboard
+        working-directory: edc-dashboard
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: dashboard/package-lock.json
+          cache-dependency-path: edc-dashboard/package-lock.json
       - run: npm ci
       - run: npm audit --audit-level=high
         continue-on-error: true

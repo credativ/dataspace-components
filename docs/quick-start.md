@@ -109,22 +109,22 @@ participantSeeder:
 ## 4. Deploy the Dashboard
 
 The dashboard is deployed as part of the `connector` chart. It is configured under the
-`edcSystem.*` Helm values (below), runs from the `dashboard` image, and stores its data in a
-dedicated `edcsystem` database on the connector's shared CloudNativePG cluster:
+`edcDashboard.*` Helm values (below), runs from the `edc-dashboard` image, and stores its data in a
+dedicated `edcdashboard` database on the connector's shared CloudNativePG cluster:
 
 ```bash
 cd charts/connector
 helm upgrade --install edc . \
   -n participant-a \
-  --set edcSystem.enabled=true \
-  --set edcSystem.initialUser.email=admin@example.com \
-  --set edcSystem.initialUser.password=changeme
+  --set edcDashboard.enabled=true \
+  --set edcDashboard.initialUser.email=admin@example.com \
+  --set edcDashboard.initialUser.password=changeme
 ```
 
 Required values:
 
 ```yaml
-edcSystem:
+edcDashboard:
   initialUser:
     email: admin@example.com
     password: changeme
@@ -132,7 +132,7 @@ edcSystem:
 
 The initial admin user is created automatically on first startup (only if the
 dashboard's `users` table in PostgreSQL is empty). See
-[`docs/dashboard/init-user.md`](dashboard/init-user.md) for details.
+[`docs/edc-dashboard/init-user.md`](edc-dashboard/init-user.md) for details.
 
 ## 5. Verify the Deployment
 
@@ -163,7 +163,7 @@ After a successful deployment and seeding:
 |---|---|---|
 | Contract negotiation fails | MembershipCredential missing in Identity Hub | Re-run the participant seeder Job: delete it and `helm upgrade` (see [auto-seeding.md](auto-seeding.md#force-re-run-without-upgrade)) |
 | Seeding job fails (K8s) | Issuer Service not yet ready | Check `kubectl logs -l app.kubernetes.io/component=seed-job`, restart the job after resolving |
-| Dashboard shows no assets | Wrong `ASSET_URL` or API key | Check the dashboard's env vars / `edcSystem` Helm values; inspect provider connector logs |
+| Dashboard shows no assets | Wrong `ASSET_URL` or API key | Check the dashboard's env vars / `edcDashboard` Helm values; inspect provider connector logs |
 | OAuth2 error during transfer | Wrong Keycloak client secret | Fix `edc.oauth2Token` (the Keycloak client secret) in the Helm chart |
 
 Further documentation: [`docs/architecture.md`](architecture.md) · [`docs/edc-policies.md`](edc-policies.md) · [`docs/auto-seeding.md`](auto-seeding.md)

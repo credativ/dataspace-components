@@ -28,4 +28,8 @@ connector/edc-connector/src/main/java/org/eclipse/edc/sample/runtime/SeedVaultEx
 connector/transfer/transfer-00-prerequisites/connector/src/main/java/org/eclipse/edc/sample/runtime/SeedVaultExtension.java:private-key:52
 
 # Minified vendor JS — entropy false positive, not a secret.
+# Both the current edc-dashboard path and the historical dashboard path are
+# listed: gitleaks scans the full commit history, where older commits still
+# carry the file under the pre-rename path.
+edc-dashboard/public/assets/vendors/quill/quill.min.js:generic-api-key:7
 dashboard/public/assets/vendors/quill/quill.min.js:generic-api-key:7

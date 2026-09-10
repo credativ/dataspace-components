@@ -1,4 +1,4 @@
-# EDC System Dashboard
+# EDC Dashboard
 
 Web UI for managing an Eclipse Dataspace Connector (EDC) **and** the participant
 IdentityHub. It replaces the former Express/EJS dashboard and absorbs the
@@ -47,7 +47,7 @@ databases that still carry the tables from the previous runtime-DDL bootstrap. T
 ```bash
 # 1. Start Postgres
 docker run -d --name edc-dash-pg -p 5432:5432 \
-  -e POSTGRES_USER=edcsystem -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=edcsystem \
+  -e POSTGRES_USER=edcdashboard -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=edcdashboard \
   postgres:18-alpine
 
 # 2. Install + configure
@@ -68,7 +68,7 @@ docker build -t dashboard .
 
 The production image runs on port `8080`. Configuration is via environment
 variables (see `.env.example`); in Kubernetes these come from the
-`edc-connector-edc-system-config` secret and the CNPG `-db-credentials` secret.
+`edc-connector-edc-dashboard-config` secret and the CNPG `-db-credentials` secret.
 
 ## Configuration reference
 

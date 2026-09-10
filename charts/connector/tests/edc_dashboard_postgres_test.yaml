@@ -1,4 +1,4 @@
-suite: "edc-connector edcSystem shares the connector's CNPG Cluster"
+suite: "edc-connector edcDashboard shares the connector's CNPG Cluster"
 
 values:
   - ../values/values.unittest.yaml
@@ -7,11 +7,11 @@ release:
   name: edc-connector
 
 set:
-  edcSystem.enabled: true
+  edcDashboard.enabled: true
 
 tests:
   - it: "Database targets the edc-connector's own Cluster, not a separate one"
-    template: templates/edcSystem/postgres.database.yaml
+    template: templates/edcDashboard/postgres.database.yaml
     asserts:
       - isKind:
           of: Database
@@ -20,13 +20,13 @@ tests:
           value: edc-connector
       - equal:
           path: spec.name
-          value: edcsystem
+          value: edcdashboard
       - equal:
           path: spec.owner
-          value: edcsystem
+          value: edcdashboard
 
   - it: "DatabaseRole logs in and references the -db-credentials Secret"
-    template: templates/edcSystem/postgres.databaserole.yaml
+    template: templates/edcDashboard/postgres.databaserole.yaml
     asserts:
       - isKind:
           of: DatabaseRole
@@ -38,10 +38,10 @@ tests:
           value: true
       - equal:
           path: spec.passwordSecret.name
-          value: edc-connector-edc-system-db-credentials
+          value: edc-connector-edc-dashboard-db-credentials
 
-  - it: "db-credentials Secret is basic-auth for the edcsystem role"
-    template: templates/edcSystem/postgres.secret.yaml
+  - it: "db-credentials Secret is basic-auth for the edcdashboard role"
+    template: templates/edcDashboard/postgres.secret.yaml
     asserts:
       - isKind:
           of: Secret
@@ -50,10 +50,10 @@ tests:
           value: kubernetes.io/basic-auth
       - equal:
           path: stringData.username
-          value: edcsystem
+          value: edcdashboard
 
   - it: "config Secret points the app at the shared cluster's -rw service"
-    template: templates/edcSystem/secret.yaml
+    template: templates/edcDashboard/secret.yaml
     documentIndex: 0
     asserts:
       - equal:
@@ -61,4 +61,4 @@ tests:
           value: edc-connector-rw
       - equal:
           path: stringData.PGDATABASE
-          value: edcsystem
+          value: edcdashboard

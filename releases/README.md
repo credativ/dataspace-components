@@ -30,7 +30,7 @@ images:
   connector:          { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
   identity-hub:       { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }  # same tag: one build
   issuerservice:      { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
-  dashboard:          { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
+  edc-dashboard:      { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
   issuer-seeder:      { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
   participant-seeder: { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
 
@@ -60,7 +60,7 @@ never touch chart internals:
 |---|---|---|
 | `connector` | `charts/connector/values.yaml` | `.image.tag` |
 | `identity-hub` | `charts/connector/values.yaml` | `.identityHub.image.tag` |
-| `dashboard` | `charts/connector/values.yaml` | `.edcSystem.image.tag` |
+| `edc-dashboard` | `charts/connector/values.yaml` | `.edcDashboard.image.tag` |
 | `participant-seeder` | `charts/connector/values.yaml` | `.participantSeeder.image.tag` |
 | `issuerservice` | `charts/dataspace-core/values.yaml` | `.image.tag` |
 | `issuer-seeder` | `charts/dataspace-core/values.yaml` | `.issuerSeeder.image.tag` |

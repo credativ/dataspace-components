@@ -1,4 +1,4 @@
-suite: "edc-connector edcSystem and participantSeeder toggle"
+suite: "edc-connector edcDashboard and participantSeeder toggle"
 
 values:
   - ../values/values.unittest.yaml
@@ -7,44 +7,44 @@ release:
   name: edc-connector
 
 tests:
-  - it: "edcSystem Deployment absent when disabled (default)"
-    template: templates/edcSystem/deployment.yaml
+  - it: "edcDashboard Deployment absent when disabled (default)"
+    template: templates/edcDashboard/deployment.yaml
     set:
-      edcSystem.enabled: false
+      edcDashboard.enabled: false
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: "edcSystem Deployment present when enabled"
-    template: templates/edcSystem/deployment.yaml
+  - it: "edcDashboard Deployment present when enabled"
+    template: templates/edcDashboard/deployment.yaml
     set:
-      edcSystem.enabled: true
+      edcDashboard.enabled: true
     asserts:
       - hasDocuments:
           count: 1
       - isKind:
           of: Deployment
 
-  - it: "edcSystem Service absent when disabled"
-    template: templates/edcSystem/service.yaml
+  - it: "edcDashboard Service absent when disabled"
+    template: templates/edcDashboard/service.yaml
     set:
-      edcSystem.enabled: false
+      edcDashboard.enabled: false
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: "edcSystem Service present when enabled"
-    template: templates/edcSystem/service.yaml
+  - it: "edcDashboard Service present when enabled"
+    template: templates/edcDashboard/service.yaml
     set:
-      edcSystem.enabled: true
+      edcDashboard.enabled: true
     asserts:
       - hasDocuments:
           count: 1
 
-  - it: "edcSystem injects Postgres credentials from the -db-credentials secret"
-    template: templates/edcSystem/deployment.yaml
+  - it: "edcDashboard injects Postgres credentials from the -db-credentials secret"
+    template: templates/edcDashboard/deployment.yaml
     set:
-      edcSystem.enabled: true
+      edcDashboard.enabled: true
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -52,7 +52,7 @@ tests:
             name: PGUSER
             valueFrom:
               secretKeyRef:
-                name: edc-connector-edc-system-db-credentials
+                name: edc-connector-edc-dashboard-db-credentials
                 key: username
           any: true
       - contains:
@@ -61,14 +61,14 @@ tests:
             name: PGPASSWORD
             valueFrom:
               secretKeyRef:
-                name: edc-connector-edc-system-db-credentials
+                name: edc-connector-edc-dashboard-db-credentials
                 key: password
           any: true
 
-  - it: "edcSystem waits for Postgres via init containers"
-    template: templates/edcSystem/deployment.yaml
+  - it: "edcDashboard waits for Postgres via init containers"
+    template: templates/edcDashboard/deployment.yaml
     set:
-      edcSystem.enabled: true
+      edcDashboard.enabled: true
     asserts:
       - contains:
           path: spec.template.spec.initContainers
@@ -81,10 +81,10 @@ tests:
             name: wait-for-postgres-auth
           any: true
 
-  - it: "edcSystem gets no CA-trust wiring when global.customCaCertificates is unset"
-    template: templates/edcSystem/deployment.yaml
+  - it: "edcDashboard gets no CA-trust wiring when global.customCaCertificates is unset"
+    template: templates/edcDashboard/deployment.yaml
     set:
-      edcSystem.enabled: true
+      edcDashboard.enabled: true
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -97,10 +97,10 @@ tests:
             name: ca-bundle
           any: true
 
-  - it: "edcSystem trusts global.customCaCertificates via NODE_EXTRA_CA_CERTS"
-    template: templates/edcSystem/deployment.yaml
+  - it: "edcDashboard trusts global.customCaCertificates via NODE_EXTRA_CA_CERTS"
+    template: templates/edcDashboard/deployment.yaml
     set:
-      edcSystem.enabled: true
+      edcDashboard.enabled: true
       global.customCaCertificates:
         ca.pem: "test-cert"
     asserts:

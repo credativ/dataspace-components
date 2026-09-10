@@ -264,7 +264,7 @@ graph TB
             end
 
             Vault_inst["HashiCorp Vault<br/>(participant keys & secrets)"]
-            CNPG_inst[("Shared CNPG Cluster<br/>(identityhub + edcsystem DBs)")]
+            CNPG_inst[("Shared CNPG Cluster<br/>(identityhub + edcdashboard DBs)")]
             EDC_sys["Dashboard Pod<br/>(Fastify + SPA, Port 8080)"]
             EDC_sys_svc["Service + Ingress"]
 
@@ -317,7 +317,7 @@ snapshot to a SemVer release — `promote-release` retags the snapshot images, a
 graph LR
     subgraph ci["CI — validate on push / PR to main"]
         CI1["ci-connector<br/>(gradle build + e2e tests)"]
-        CI2["ci-dashboard<br/>(npm ci + npm audit)"]
+        CI2["ci-edc-dashboard<br/>(npm ci + npm audit)"]
         CI3["ci-seeders<br/>(pip install + compileall)"]
         CI4["ci-charts<br/>(ct lint + required-values<br/>+ helm-unittest)"]
         CI5["secret-scan<br/>(gitleaks)"]
@@ -325,7 +325,7 @@ graph LR
 
     subgraph snapshot["Snapshot — on push to main → GHCR"]
         SN1["snapshot-connector<br/>connector/**<br/>→ connector, identity-hub,<br/>issuerservice"]
-        SN2["snapshot-dashboard<br/>dashboard/**<br/>→ dashboard"]
+        SN2["snapshot-edc-dashboard<br/>edc-dashboard/**<br/>→ edc-dashboard"]
         SN3["snapshot-seeders<br/>seeders/**<br/>→ seeder images"]
         SN4["snapshot-charts<br/>charts/**<br/>→ OCI charts"]
     end

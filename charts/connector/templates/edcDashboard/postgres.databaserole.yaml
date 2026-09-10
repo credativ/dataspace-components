@@ -1,0 +1,16 @@
+{{- if .Values.edcDashboard.enabled }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: {{ include "edc-connector-edc-dashboard.fullname" . }}-role
+  labels:
+    {{- include "edc-connector-edc-dashboard.labels" . | nindent 4 }}
+spec:
+  cluster:
+    name: {{ include "edc-connector.fullname" . }}
+  name: edcdashboard
+  login: true
+  passwordSecret:
+    name: {{ include "edc-connector-edc-dashboard.fullname" . }}-db-credentials
+{{- end }}

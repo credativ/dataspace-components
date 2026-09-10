@@ -13,10 +13,10 @@ This chart deploys all services needed for one participant to operate in an EDC-
 |-----------|-------------|
 | **EDC Connector** | Eclipse Dataspace Connector handling data transfer and policy negotiation |
 | **Identity Hub** | Manages participant identity, Verifiable Credentials, and DID document |
-| **PostgreSQL** | CloudNative-PG cluster shared by the Identity Hub and the EDC System Dashboard |
+| **PostgreSQL** | CloudNative-PG cluster shared by the Identity Hub and the EDC Dashboard |
 | **HashiCorp Vault** | Secret store per participant; auto-initialized via `postStart` hook |
-| **EDC System Dashboard** | *(optional)* Web UI for managing the connector **and** the Identity Hub (participants, credentials, DID documents). Uses the shared CloudNative-PG cluster |
-| **Participant Seeder** | *(optional)* CLI Job that seeds participant credential requests into the Identity Hub (the former seeder web UI is now part of the EDC System Dashboard) |
+| **EDC Dashboard** | *(optional)* Web UI for managing the connector **and** the Identity Hub (participants, credentials, DID documents). Uses the shared CloudNative-PG cluster |
+| **Participant Seeder** | *(optional)* CLI Job that seeds participant credential requests into the Identity Hub (the former seeder web UI is now part of the EDC Dashboard) |
 | **Jaeger** | *(optional)* All-in-one distributed tracing backend |
 
 ## Prerequisites
@@ -30,7 +30,7 @@ This chart deploys all services needed for one participant to operate in an EDC-
   helm dependency update
   ```
 
-- The EDC System Dashboard needs no extra database operator: it provisions a
+- The EDC Dashboard needs no extra database operator: it provisions a
   `Database`/`DatabaseRole` on the connector's shared CloudNative-PG cluster
   (same pattern as the Identity Hub).
 
@@ -182,32 +182,43 @@ When `jaeger.enabled: true`, the OTLP endpoint is automatically derived from the
 > - Set `opentelemetry.jaegerEndpoint` to point to an existing Jaeger collector
 > - Set `opentelemetry.enabled: false` to disable tracing entirely
 
-### EDC System Dashboard (optional)
+### EDC Dashboard (optional)
 
-Enable with `edcSystem.enabled: true`. The dashboard is a TypeScript SPA (React)
+Enable with `edcDashboard.enabled: true`. The dashboard is a TypeScript SPA (React)
 served by a Fastify backend; it stores its own data (users, settings, cached
-agreements, credential-request templates, sessions) in a `edcsystem` database on
+agreements, credential-request templates, sessions) in a `edcdashboard` database on
 the connector's shared CloudNative-PG cluster — no separate database or operator
 required. It also embeds the former Participant-Seeder web UI (Identity Hub
 participants, credentials, DID documents).
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `edcSystem.enabled` | `false` | Enable the dashboard |
-| `edcSystem.basePath` | `/` | Base path of the web application |
-| `edcSystem.initialUser.email` | `test@test.com` | Initial admin email (created on first startup) |
-| `edcSystem.initialUser.username` | `test` | Initial admin username |
-| `edcSystem.initialUser.password` | `test` | Initial admin password (bcrypt-hashed at runtime) |
-| `edcSystem.edcProvider.baseURL` | `""` | Override EDC provider URL; derived from `ingress.hostname` if empty |
-| `edcSystem.ingress.enabled` | `false` | Enable Ingress for the dashboard |
-| `edcSystem.ingress.hostname` | `edc-system.local` | Dashboard hostname |
-| `edcSystem.ingress.subpath` | `""` | Dashboard path prefix |
+| `edcDashboard.enabled` | `false` | Enable the dashboard |
+| `edcDashboard.basePath` | `/` | Base path of the web application |
+| `edcDashboard.initialUser.email` | `test@test.com` | Initial admin email (created on first startup) |
+| `edcDashboard.initialUser.username` | `test` | Initial admin username |
+| `edcDashboard.initialUser.password` | `test` | Initial admin password (bcrypt-hashed at runtime) |
+| `edcDashboard.edcProvider.baseURL` | `""` | Override EDC provider URL; derived from `ingress.hostname` if empty |
+| `edcDashboard.ingress.enabled` | `false` | Enable Ingress for the dashboard |
+| `edcDashboard.ingress.hostname` | `edc-dashboard.local` | Dashboard hostname |
+| `edcDashboard.ingress.subpath` | `""` | Dashboard path prefix |
+
+> [!WARNING]
+> **Renamed from `edcSystem` (breaking change).** The value key `edcSystem` is now
+> `edcDashboard`, the generated Kubernetes resource-name suffix `-edc-system` is now
+> `-edc-dashboard`, and the Postgres database/role `edcsystem` is now `edcdashboard`.
+> On `helm upgrade` of an existing install the dashboard's Deployment, Service and
+> Secrets are recreated under the new names, and a new empty `edcdashboard` database
+> is provisioned — data in the old `edcsystem` database is **not** migrated
+> automatically. Migrate the data (e.g. `pg_dump`/`pg_restore`) before or after the
+> upgrade if you need to preserve it, and update any custom values files that still
+> use `edcSystem.*`.
 
 ### Participant Seeder (optional)
 
 Registers the connector's DID as a participant in the Identity Hub and submits credential
 requests to the Issuer Service. The former web UI was removed and folded into the Dashboard
-(`edcSystem`); only the CLI seeding Job remains, run as a `post-install,post-upgrade` Helm hook.
+(`edcDashboard`); only the CLI seeding Job remains, run as a `post-install,post-upgrade` Helm hook.
 
 | Value | Default | Description |
 |-------|---------|-------------|
@@ -280,7 +291,7 @@ Test suites in `tests/`:
 |---|---|
 | `deployment_test.yaml` | Image, ports (19191, 19193), probes, volume conditionals |
 | `service_selector_test.yaml` | Selector consistency EDC + Identity Hub |
-| `edc_system_toggle_test.yaml` | `edcSystem.enabled` and `participantSeeder.enabled` |
+| `edc_dashboard_toggle_test.yaml` | `edcDashboard.enabled` and `participantSeeder.enabled` |
 | `jaeger_toggle_test.yaml` | `edc-connector.otlpEndpoint` helper (static vs. release-name derived) |
 
 ### In-Cluster Health Checks

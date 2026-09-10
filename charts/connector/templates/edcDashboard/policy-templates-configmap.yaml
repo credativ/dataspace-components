@@ -1,0 +1,13 @@
+{{- if and .Values.edcDashboard.enabled .Values.edcDashboard.policyTemplates }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "edc-connector-edc-dashboard.fullname" . }}-policy-templates
+  labels:
+    {{- include "edc-connector-edc-dashboard.labels" . | nindent 4 }}
+data:
+  {{- range $name, $content := .Values.edcDashboard.policyTemplates }}
+  {{ $name }}: {{ $content | toJson | quote }}
+  {{- end }}
+{{- end }}
