@@ -1,9 +1,10 @@
 name: Snapshot dashboard image
 
 # Intermediate (snapshot) build: every push to main that touches the dashboard
-# rebuilds the image and pushes it to GHCR tagged with the short commit SHA plus
-# a moving `main` tag. Released, SemVer-tagged images come from
-# publish-dashboard.yml instead.
+# rebuilds the image and pushes it to GHCR tagged with a snapshot tag
+# <UTC timestamp>-<branch>-<short SHA> plus a moving `main` tag. Released,
+# SemVer-tagged images are produced by promoting a snapshot via
+# promote-release.yml (retag, not rebuild).
 on:
   push:
     branches: [main]
@@ -19,7 +20,23 @@ permissions:
   packages: write
 
 jobs:
+  # Compute the snapshot tag in one place, matching the other snapshot workflows.
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      snapshot: ${{ steps.m.outputs.snapshot }}
+    steps:
+      - id: m
+        # Machine-readable snapshot tag: <UTC timestamp>-<branch>-<short SHA>,
+        # e.g. 20260909T143012Z-main-1a2b3c4d. Slashes in the branch name become
+        # '-' since image tags may not contain them.
+        run: |
+          TS="$(date -u +%Y%m%dT%H%M%SZ)"
+          BRANCH="${GITHUB_REF_NAME//\//-}"
+          echo "snapshot=${TS}-${BRANCH}-${GITHUB_SHA:0:8}" >> "$GITHUB_OUTPUT"
+
   build-and-push:
+    needs: meta
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,9 +56,8 @@ jobs:
       - name: Compute snapshot tags
         id: tags
         run: |
-          SHA="$(git rev-parse --short=8 HEAD)"
           IMG="ghcr.io/credativ/dataspace-components/dashboard"
-          echo "tags=${IMG}:${SHA},${IMG}:main" >> "$GITHUB_OUTPUT"
+          echo "tags=${IMG}:${{ needs.meta.outputs.snapshot }},${IMG}:main" >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@v6
         with:

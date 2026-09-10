@@ -1,0 +1,138 @@
+name: Promote release
+
+# Assemble one coordinated release from a manifest in releases/. Images are
+# *promoted* (retagged), never rebuilt, so a release is bit-identical to the
+# snapshot build that was tested on main. Charts are pinned to those tags via a
+# PR; the actual chart publish stays with publish-charts.yml (triggered by the
+# chart-*-v* tags pushed after the PR is merged).
+#
+# Triggered by pushing a `release-<version>` tag (the release scaffolder,
+# releases/new-release.py, offers to create and push it). `workflow_dispatch`
+# stays as a manual fallback — pick the target release-* tag as the ref, or pass
+# the version explicitly.
+on:
+  push:
+    tags: ['release-*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version = manifest under releases/ (without .yaml), e.g. 2026.1. Defaults to the tag name."
+        required: false
+
+permissions:
+  contents: write        # push the release branch for the values.yaml PR
+  packages: write        # retag images in GHCR
+  pull-requests: write   # open the PR
+
+env:
+  REG: ghcr.io/credativ/dataspace-components
+
+jobs:
+  # ── Resolve the release version from the tag (release-<version>) or dispatch input ──
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: |
+          set -euo pipefail
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ]; then
+            V="${GITHUB_REF_NAME#release-}"   # strip the release- tag prefix
+          fi
+          if [ -z "$V" ]; then
+            echo "::error::could not determine release version from ref '${GITHUB_REF_NAME}'"
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+  # ── A. Promote images: retag an existing snapshot build to its release tag ──
+  promote-images:
+    needs: setup
+    runs-on: ubuntu-latest
+    env:
+      MANIFEST: releases/${{ needs.setup.outputs.version }}.yaml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify the manifest exists
+        run: test -f "$MANIFEST" || { echo "::error::$MANIFEST not found"; exit 1; }
+
+      # crane retags/copies OCI images by digest — multi-arch manifest lists are
+      # preserved, and no image data is pulled or rebuilt.
+      - uses: imjasonh/setup-crane@v0.4
+
+      - name: Log in to GHCR
+        run: crane auth login ghcr.io -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote every image in the manifest
+        run: |
+          set -euo pipefail
+          CHANNEL="$(yq -r '.channel' "$MANIFEST")"
+
+          # Iterate "<image> <source> <target>" rows from the manifest.
+          yq -r '.images | to_entries[] | "\(.key) \(.value.source) \(.value.target)"' "$MANIFEST" \
+          | while read -r IMG SRC TGT; do
+              SRC_REF="$REG/$IMG:$SRC"
+              TGT_REF="$REG/$IMG:$TGT"
+
+              # 1) Source build must exist (was it actually built by snapshot-*.yml?).
+              crane digest "$SRC_REF" >/dev/null \
+                || { echo "::error::source $SRC_REF not found — was it built on main?"; exit 1; }
+
+              # 2) Target must NOT exist — release tags are immutable by policy.
+              #    GHCR does not enforce this, so we fail fast on re-use.
+              if crane digest "$TGT_REF" >/dev/null 2>&1; then
+                echo "::error::$TGT_REF already exists; bump the target in the manifest."
+                exit 1
+              fi
+
+              # 3) Retag: point the release tag at the SAME digest as the source.
+              echo "Promoting $SRC_REF -> :$TGT"
+              crane tag "$SRC_REF" "$TGT"
+
+              # 4) Move `latest` only on the stable channel.
+              if [ "$CHANNEL" = "stable" ]; then
+                echo "Moving latest -> :$TGT"
+                crane tag "$SRC_REF" latest
+              fi
+            done
+
+  # ── B. Pin the charts to the promoted tags, bump chart versions, open a PR ──
+  update-charts:
+    needs: [setup, promote-images]
+    runs-on: ubuntu-latest
+    env:
+      MANIFEST: releases/${{ needs.setup.outputs.version }}.yaml
+      VERSION: ${{ needs.setup.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      # ruamel.yaml edits the charts in round-trip mode so only the changed
+      # scalars move — comments and formatting stay intact, keeping the PR
+      # reviewable. (mikefarah yq reformats the whole file, so it is not used
+      # here.)
+      - run: pip install "ruamel.yaml>=0.18"
+
+      - name: Pin charts to the manifest's image tags + bump chart versions
+        run: python hack/pin-charts.py "$MANIFEST"
+
+      - name: Open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BR="release/${VERSION}"
+          git switch -c "$BR"
+          git config user.name  "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          git commit -am "chore(release): pin charts to release ${VERSION}"
+          git push -u origin "$BR"
+          gh pr create --fill \
+            --title "Release ${VERSION}" \
+            --body "Auto-pinned from \`$MANIFEST\`. Merge, then push the chart-*-v* tags to publish the charts."

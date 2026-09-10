@@ -1,0 +1,105 @@
+# Releases
+
+A **release** is one coordinated set of already-built, already-tested component
+builds, published together under a single version. The images keep their own
+versions; the charts are versioned in lockstep with the release. The release
+records *which combination* belongs together and pins the charts to it.
+
+This directory holds one **manifest** per release (`<version>.yaml`). The
+manifest is the single source of truth; a contributor edits only that file.
+
+## Why promotion, not rebuild
+
+Every push to `main` builds a snapshot image tagged
+`<UTC timestamp>-<branch>-<short SHA>` (`snapshot-*.yml`). That snapshot image is
+the immutable build. A release does **not** rebuild it — the
+[`promote-release.yml`](../.github/workflows/promote-release.yml) workflow
+*retags* the existing snapshot build to a human-readable release version, so the
+release is bit-identical to what was tested. See
+[`docs/versioning.md`](../docs/versioning.md) for the overall scheme.
+
+## Manifest format
+
+```yaml
+version: "0.1.0"           # release version = both charts' version (lockstep)
+channel: stable            # stable → move `latest`; preview/rc → don't
+
+images:
+  # source = a snapshot tag built by snapshot-*.yml: <UTC timestamp>-<branch>-<short SHA>
+  # target = the product SemVer to promote it to (first release: 0.1.0)
+  connector:          { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
+  identity-hub:       { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }  # same tag: one build
+  issuerservice:      { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
+  dashboard:          { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
+  issuer-seeder:      { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
+  participant-seeder: { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
+
+# No `charts:` block — both charts take the release `version` above.
+```
+
+## Versioning
+
+Each **image** carries its own product SemVer, starting at `0.1.0` and bumped on
+its own cadence — the same approach as
+[tractusx-edc](https://github.com/eclipse-tractusx/tractusx-edc) and
+[sovity/edc-ce](https://github.com/sovity/edc-ce). The version is **not** tied to
+the upstream Eclipse EDC version; that stays a metadatum in each chart's
+`Chart.yaml` `appVersion` (as a comment).
+
+The **charts** are not versioned individually: both take the manifest's own
+`version` (lockstep). That version is what a consumer installs and perceives as
+"the version of the system"; the images are internal building blocks it pins. So
+`releases/<version>.yaml`, the git tag `release-<version>`, and both charts'
+`Chart.yaml` `version:` all carry the same number.
+
+The mapping from image name to the `values.yaml` key it pins lives in
+[`hack/pin-charts.py`](../hack/pin-charts.py), not the manifest, so contributors
+never touch chart internals:
+
+| Image | Chart file | Key |
+|---|---|---|
+| `connector` | `charts/connector/values.yaml` | `.image.tag` |
+| `identity-hub` | `charts/connector/values.yaml` | `.identityHub.image.tag` |
+| `dashboard` | `charts/connector/values.yaml` | `.edcSystem.image.tag` |
+| `participant-seeder` | `charts/connector/values.yaml` | `.participantSeeder.image.tag` |
+| `issuerservice` | `charts/dataspace-core/values.yaml` | `.image.tag` |
+| `issuer-seeder` | `charts/dataspace-core/values.yaml` | `.issuerSeeder.image.tag` |
+
+> The three Java images (`connector`, `identity-hub`, `issuerservice`) are built
+> together from one commit and must share a `source` snapshot tag
+> (`snapshot-connector.yml` computes it once so they cannot drift apart).
+
+## Cutting a release
+
+1. Create the manifest. Run the interactive scaffolder, which reads the
+   already-built images from GHCR, pre-fills sensible `source`/`target`
+   suggestions, and offers to commit the manifest and create the
+   `release-<version>` tag:
+   ```bash
+   releases/new-release.py          # writes releases/<version>.yaml
+   releases/new-release.py --show   # just print detected builds + suggestions
+   ```
+   (requires `gh` with the `read:packages` scope —
+   `gh auth refresh -s read:packages`). Or copy
+   [`releases/001-example.yaml`](001-example.yaml) to `releases/<version>.yaml`
+   by hand and set each `source`/`target` yourself.
+2. Push the `release-<version>` tag (the scaffolder can do this for you). This
+   triggers **Promote release**, which retags the images in GHCR and opens a PR
+   pinning the charts and setting both charts' `version` to `<version>`. To run
+   it manually instead, use Actions → Run workflow on the tag, or pass the
+   version explicitly.
+3. Review and merge the PR.
+4. Push the chart tags to publish the charts (validated against `Chart.yaml` by
+   `publish-charts.yml`). Both use the release version:
+   ```bash
+   git tag chart-connector-v<version>
+   git tag chart-dataspace-core-v<version>
+   git push origin --tags
+   ```
+
+## Safety notes
+
+- **Immutable targets.** The workflow refuses to overwrite an existing release
+  tag — bump the `target` (and the release `version`) instead of reusing one.
+- **Source builds must exist.** Every `source` must be a snapshot tag actually
+  present in GHCR; the workflow fails fast otherwise.

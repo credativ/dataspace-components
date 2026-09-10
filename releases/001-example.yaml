@@ -1,0 +1,50 @@
+# Example release manifest — copy this to releases/<version>.yaml, adjust the
+# values, and remove comments as you like. This file is documentation only and
+# is never promoted itself.
+#
+# A release is one coordinated set of already-built, already-tested component
+# builds, published together under a single version. A contributor edits ONLY
+# the manifest to describe "which build of each component belongs to this
+# release". The promote-release workflow then:
+#   1. retags each `source` image to its `target` release label in GHCR
+#      (retag, NOT rebuild — the release is bit-identical to the tested build),
+#   2. pins charts/*/values.yaml to those targets and sets both charts' version
+#      to this manifest's `version` (lockstep),
+#   3. opens a PR with the result.
+#
+# See releases/README.md for the full format and the release procedure.
+
+# Release version — a SemVer that is ALSO the version of both Helm charts
+# (lockstep). Matches the file name (releases/<version>.yaml) and the git tag
+# (release-<version>) whose push triggers the promote-release workflow.
+version: "0.1.0"
+
+# Release channel. "stable" moves the floating `latest` tag onto the promoted
+# images; "preview"/"rc" leaves `latest` untouched. This replaces the old
+# "does the tag contain a '-'?" heuristic, which no longer works once every
+# release label carries a `-N` suffix.
+channel: stable
+
+images:
+  # source = an existing snapshot tag built by snapshot-*.yml, of the form
+  #          <UTC timestamp>-<branch>-<short SHA>, or a moving tag like `main`.
+  # target = the product SemVer to promote it to. Each component has its own
+  #          version line, independent of the upstream EDC version (which stays
+  #          in Chart.yaml's appVersion). Must not already exist — the workflow
+  #          refuses to overwrite a release tag. First release is 0.1.0.
+  #
+  # The three Java images are ONE build from ONE `connector-v*` commit, so they
+  # MUST share a source tag and the same target version.
+  connector:          { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
+  identity-hub:       { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
+  issuerservice:      { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
+
+  # Independently versioned component (own release line).
+  dashboard:          { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
+
+  # Seeders: pin a concrete snapshot tag when releasing rather than a moving tag.
+  issuer-seeder:      { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
+  participant-seeder: { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
+
+# No `charts:` block: both charts are versioned in lockstep with the release
+# `version` above, applied by hack/pin-charts.py.

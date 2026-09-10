@@ -308,9 +308,10 @@ graph TB
 
 GitHub Actions workflows in `.github/workflows/`. Three categories: **CI** workflows
 validate every push / pull request to `main`; **snapshot** workflows run on every push to
-`main` and publish SHA-tagged intermediate builds; **publish** workflows run on a
-component git tag and publish SemVer-tagged releases. Both snapshot and publish push to
-GHCR (see [`docs/versioning.md`](versioning.md)).
+`main` and publish timestamp-tagged intermediate builds; **release** publishing promotes a
+snapshot to a SemVer release — `promote-release` retags the snapshot images, and
+`publish-charts` packages the OCI charts. All push to GHCR
+(see [`docs/versioning.md`](versioning.md)).
 
 ```mermaid
 graph LR
@@ -329,10 +330,8 @@ graph LR
         SN4["snapshot-charts<br/>charts/**<br/>→ OCI charts"]
     end
 
-    subgraph publish["Publish — on git tag → GHCR"]
-        PB1["publish-connector<br/>tag: connector-v*<br/>→ connector, identity-hub,<br/>issuerservice"]
-        PB2["publish-dashboard<br/>tag: dashboard-v*<br/>→ dashboard"]
-        PB3["publish-seeders<br/>tag: issuer-seeder-v* /<br/>participant-seeder-v*<br/>→ seeder images"]
+    subgraph release["Release — on git tag → GHCR"]
+        PR1["promote-release<br/>tag: release-*<br/>→ retag snapshot images<br/>to release SemVer"]
         PB4["publish-charts<br/>tag: chart-*-v*<br/>→ OCI charts"]
     end
 
@@ -340,9 +339,9 @@ graph LR
 
     SN1 & SN2 & SN3 -->|"docker buildx<br/>amd64 + arm64"| Reg
     SN4 -->|"helm push (OCI)"| Reg
-    PB1 & PB2 & PB3 -->|"docker buildx<br/>amd64 + arm64"| Reg
+    PR1 -->|"retag (no rebuild)"| Reg
     PB4 -->|"helm push (OCI)"| Reg
 
-    Note1["Release image tag = SemVer (+ latest); chart = SemVer"]
-    Note2["Snapshot image tag = short SHA (+ main);<br/>chart = SemVer-main.g&lt;sha&gt;"]
+    Note1["Release image tag = promoted snapshot as SemVer (+ latest if stable);<br/>chart = SemVer (lockstep with the release)"]
+    Note2["Snapshot image tag = &lt;timestamp&gt;-&lt;branch&gt;-&lt;sha&gt; (+ main);<br/>chart = X.Y.Z-&lt;timestamp&gt;.&lt;branch&gt;.g&lt;sha&gt;"]
 ```
