@@ -1,9 +1,10 @@
 name: Snapshot connector images
 
 # Intermediate (snapshot) builds: every push to main that touches the connector
-# rebuilds the three Java images and pushes them to GHCR tagged with the short
-# commit SHA (the convention the charts' values.yaml pin) plus a moving `main`
-# tag. Released, SemVer-tagged images come from publish-connector.yml instead.
+# rebuilds the three Java images and pushes them to GHCR tagged with a snapshot
+# tag <UTC timestamp>-<branch>-<short SHA> (computed once so all three images
+# share it) plus a moving `main` tag. Released, SemVer-tagged images come from
+# publish-connector.yml instead.
 on:
   push:
     branches: [main]
@@ -19,7 +20,25 @@ permissions:
   packages: write
 
 jobs:
+  # Compute the snapshot tag once so every matrix image shares the exact same
+  # timestamp — otherwise the three Java images would drift apart by seconds and
+  # no longer look like one build to the release process.
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      snapshot: ${{ steps.m.outputs.snapshot }}
+    steps:
+      - id: m
+        # Machine-readable snapshot tag: <UTC timestamp>-<branch>-<short SHA>,
+        # e.g. 20260909T143012Z-main-1a2b3c4d. Slashes in the branch name become
+        # '-' since image tags may not contain them.
+        run: |
+          TS="$(date -u +%Y%m%dT%H%M%SZ)"
+          BRANCH="${GITHUB_REF_NAME//\//-}"
+          echo "snapshot=${TS}-${BRANCH}-${GITHUB_SHA:0:8}" >> "$GITHUB_OUTPUT"
+
   build-and-push:
+    needs: meta
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -57,9 +76,8 @@ jobs:
       - name: Compute snapshot tags
         id: tags
         run: |
-          SHA="$(git rev-parse --short=8 HEAD)"
           IMG="ghcr.io/credativ/dataspace-components/${{ matrix.image }}"
-          echo "tags=${IMG}:${SHA},${IMG}:main" >> "$GITHUB_OUTPUT"
+          echo "tags=${IMG}:${{ needs.meta.outputs.snapshot }},${IMG}:main" >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@v6
         with:

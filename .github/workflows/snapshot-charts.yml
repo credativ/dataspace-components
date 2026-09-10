@@ -2,9 +2,10 @@ name: Snapshot Helm charts
 
 # Intermediate (snapshot) builds: every push to main that touches the charts
 # repackages the application charts with a pre-release version derived from the
-# chart's own version plus the short commit SHA (e.g. `0.1.0-main.g1a2b3c4d`)
-# and pushes them to the same OCI location as releases. Released charts (clean
-# SemVer) come from publish-charts.yml instead.
+# chart's own version plus a <UTC timestamp>.<branch>.g<short SHA> suffix
+# (e.g. `0.1.0-20260909T143012Z.main.g1a2b3c4d`) and pushes them to the same OCI
+# location as releases. Released charts (clean SemVer) come from
+# publish-charts.yml instead.
 on:
   push:
     branches: [main]
@@ -20,7 +21,24 @@ permissions:
   packages: write
 
 jobs:
+  # Compute the SemVer pre-release suffix once so both charts in this run share
+  # the same timestamp (analogous to the image snapshot workflows).
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      suffix: ${{ steps.m.outputs.suffix }}
+    steps:
+      - id: m
+        # <UTC timestamp>.<branch>.g<short SHA>, e.g. 20260909T143012Z.main.g1a2b3c4d.
+        # Each dot-separated identifier is alphanumeric so helm accepts it (no
+        # purely-numeric segment with a leading zero); `g` follows git-describe.
+        run: |
+          TS="$(date -u +%Y%m%dT%H%M%SZ)"
+          BRANCH="${GITHUB_REF_NAME//\//-}"
+          echo "suffix=${TS}.${BRANCH}.g${GITHUB_SHA:0:8}" >> "$GITHUB_OUTPUT"
+
   package-and-push:
+    needs: meta
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -40,13 +58,9 @@ jobs:
 
       - name: Compute snapshot version
         id: ver
-        # The SHA is prefixed with `g` (git-describe convention) so the SemVer
-        # pre-release identifier is never a purely numeric segment with a
-        # leading zero, which helm would reject.
         run: |
           BASE="$(awk '/^version:/{print $2; exit}' charts/${{ matrix.chart }}/Chart.yaml)"
-          SHA="$(git rev-parse --short=8 HEAD)"
-          echo "version=${BASE}-main.g${SHA}" >> "$GITHUB_OUTPUT"
+          echo "version=${BASE}-${{ needs.meta.outputs.suffix }}" >> "$GITHUB_OUTPUT"
 
       - name: Package chart
         run: |
