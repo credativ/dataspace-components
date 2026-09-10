@@ -177,25 +177,27 @@ editing the file:
 | Field | Meaning | Current value |
 |---|---|---|
 | `version` | The Helm chart's own SemVer, bumped when chart templates/schema change | `0.1.0` |
-| `appVersion` | The packaged EDC version, used as the **default image tag** | `0.14.1` |
+| `appVersion` | The packaged application's own product SemVer (independent of the upstream Eclipse EDC version, which is a metadatum tracked in a comment next to the field) | `0.1.0` |
 
-Chart templates default each container image tag to `.Chart.AppVersion`:
+The container image tags are set explicitly in `values.yaml` (defaulting to the
+moving `main` tag), so `appVersion` is informational and no longer the image-tag
+default. Chart templates still fall back to `.Chart.AppVersion` only if an
+`image.tag` is emptied:
 
 ```yaml
 image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
 ```
 
-So no explicit image tag is required at deploy time — it defaults to the chart's
-`appVersion`. Override `image.tag` to pin a specific published image (a release SemVer or
-a snapshot SHA). The same override exists for `identityHub`, `edcSystem` (the dashboard),
-and `participantSeeder` in the connector chart:
+Override `image.tag` to pin a specific published image (a release SemVer or a
+snapshot tag). The same override exists for `identityHub`, `edcSystem` (the
+dashboard), and `participantSeeder` in the connector chart:
 
 ```yaml
 image:
-  tag: "0.14.1"        # a released image tag
+  tag: "0.1.0"                          # a released image tag (product SemVer)
 # or
 image:
-  tag: "1a2b3c4d"      # a snapshot image (short commit SHA)
+  tag: "20260909T143012Z-main-1a2b3c4d" # a snapshot image
 ```
 
 ---
