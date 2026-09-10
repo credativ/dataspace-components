@@ -47,10 +47,13 @@ export async function edcRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAuth);
 
   /* -------------------------------- assets ----------------------------- */
-  app.get('/assets', async () => {
+  app.get('/assets', async (_req, reply) => {
     const result = await getAssets();
-    const data = Array.isArray(result.data) ? result.data : [];
-    return { status: 200, data };
+    if (result.status !== 200) return reply.code(result.status).send(result);
+    if (!Array.isArray(result.data)) {
+      return reply.code(502).send({ status: 502, message: 'Invalid asset collection received from the connector' });
+    }
+    return result;
   });
 
   app.post('/assets', async (req, reply) => {

@@ -243,13 +243,22 @@ export interface AgreementDto {
   updatedAt: string;
 }
 
+export type MetricResource = 'assets' | 'policies' | 'contracts' | 'agreements' | 'transfers';
+
+export interface MetricAvailability {
+  available: boolean;
+  checkedAt: string;
+  limitReached: boolean;
+}
+
 export interface MetricsDto {
   assets: number | null;
   policies: number | null;
   contracts: number | null;
   agreements: number | null;
-  transferStatuses: Record<string, number>;
-  transferTotal: number;
+  transferStatuses: Record<string, number> | null;
+  transferTotal: number | null;
+  resources: Record<MetricResource, MetricAvailability>;
 }
 
 /* -------------------------------------------------------------------------- */
