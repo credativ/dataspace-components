@@ -195,7 +195,7 @@ npm-build: check-docker
 	# clobber the host's platform-specific binaries (rollup/esbuild) in a
 	# bind-mounted node_modules (npm optional-deps are per-platform).
 	$(DOCKER_RUN) \
-		-v "$(CURDIR)/dashboard:/workspace" \
+		-v "$(CURDIR)/edc-dashboard:/workspace" \
 		-v /workspace/node_modules \
 		-w /workspace \
 		$(NODE_IMAGE) \
@@ -221,10 +221,10 @@ seeders-build: check-docker
 #
 
 .PHONY: images image-connector image-identity-hub image-issuerservice \
-        image-dashboard image-issuer-seeder image-participant-seeder
+        image-edc-dashboard image-issuer-seeder image-participant-seeder
 
 images: image-connector image-identity-hub image-issuerservice \
-        image-dashboard image-issuer-seeder image-participant-seeder
+        image-edc-dashboard image-issuer-seeder image-participant-seeder
 
 # The three Java runtime images copy a prebuilt jar (ARG JAR=...), so they
 # depend on the containerized Gradle build above having produced it first.
@@ -245,8 +245,8 @@ image-issuerservice: build check-docker
 # dashboard and the two seeders run their own npm ci / pip install *inside*
 # their Dockerfile - already fully self-contained, no build pre-step needed.
 
-image-dashboard: check-docker
-	docker build -f dashboard/Dockerfile -t $(IMG_PREFIX)/dashboard:$(IMAGE_TAG) dashboard
+image-edc-dashboard: check-docker
+	docker build -f edc-dashboard/Dockerfile -t $(IMG_PREFIX)/edc-dashboard:$(IMAGE_TAG) edc-dashboard
 
 image-issuer-seeder: check-docker
 	docker build -f seeders/issuer-seeder/Dockerfile \
@@ -320,7 +320,7 @@ kind-load: kind-cluster
 	kind load docker-image $(IMG_PREFIX)/connector:$(IMAGE_TAG)          --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/identity-hub:$(IMAGE_TAG)       --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/issuerservice:$(IMAGE_TAG)      --name $(KIND_CLUSTER)
-	kind load docker-image $(IMG_PREFIX)/dashboard:$(IMAGE_TAG)          --name $(KIND_CLUSTER)
+	kind load docker-image $(IMG_PREFIX)/edc-dashboard:$(IMAGE_TAG)          --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/issuer-seeder:$(IMAGE_TAG)      --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/participant-seeder:$(IMAGE_TAG) --name $(KIND_CLUSTER)
 
@@ -381,7 +381,7 @@ cluster-prereqs: kind-cluster cnpg-operator
 # Cluster-scoped, install once. Needed because both
 # charts/connector/templates/identityHub/postgres.cluster.yaml and
 # charts/dataspace-core/templates/postgres.cluster.yaml create
-# postgresql.cnpg.io/v1 Cluster resources. The dashboard (edcSystem) shares
+# postgresql.cnpg.io/v1 Cluster resources. The dashboard (edcDashboard) shares
 # the connector's CNPG cluster via a Database/DatabaseRole CR, so no separate
 # database operator is required.
 cnpg-operator: kind-cluster
@@ -408,7 +408,7 @@ deploy-core: charts-deps cluster-prereqs
 		$(CORE_INGRESS_SET) \
 		--wait --timeout $(HELM_TIMEOUT)
 
-# The dashboard (edcSystem) shares the connector's CNPG Postgres cluster via a
+# The dashboard (edcDashboard) shares the connector's CNPG Postgres cluster via a
 # declaratively-provisioned Database/DatabaseRole - no MongoDB or extra database
 # operator, and no per-deploy database sizing flags needed.
 deploy-connector: charts-deps cluster-prereqs deploy-core
@@ -417,10 +417,10 @@ deploy-connector: charts-deps cluster-prereqs deploy-core
 		-f charts/connector/values/values.e2e.yaml \
 		--set image.tag=$(IMAGE_TAG) \
 		--set identityHub.image.tag=$(IMAGE_TAG) \
-		--set edcSystem.enabled=true \
-		--set edcSystem.image.tag=$(IMAGE_TAG) \
-		--set edcSystem.edcProvider.baseURL=http://edc-edc-connector:19193 \
-		--set edcSystem.basyx.serverUrl=http://basyx-aas-environment:8082/aas-environment \
+		--set edcDashboard.enabled=true \
+		--set edcDashboard.image.tag=$(IMAGE_TAG) \
+		--set edcDashboard.edcProvider.baseURL=http://edc-edc-connector:19193 \
+		--set edcDashboard.basyx.serverUrl=http://basyx-aas-environment:8082/aas-environment \
 		--set participantSeeder.enabled=true \
 		--set participantSeeder.image.tag=$(IMAGE_TAG) \
 		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \
@@ -437,7 +437,7 @@ helm-test-connector: deploy-connector
 
 # `make e2e-vc-transfer` only: participant-b, deployed the same way as
 # participant-a above but into its own release/namespace/hostname. No
-# edcSystem/dashboard (edcSystem.enabled=false) - not needed for the
+# edcDashboard/dashboard (edcDashboard.enabled=false) - not needed for the
 # asset-exchange test and the single-node kind cluster is already tight on
 # CPU with two full connector+identity-hub+vault stacks running (see the
 # "Resource note" in docs/local-testing.md).
@@ -447,7 +447,7 @@ deploy-connector-b: charts-deps cluster-prereqs deploy-core
 		-f charts/connector/values/values.e2e.yaml \
 		--set image.tag=$(IMAGE_TAG) \
 		--set identityHub.image.tag=$(IMAGE_TAG) \
-		--set edcSystem.enabled=false \
+		--set edcDashboard.enabled=false \
 		--set participantSeeder.enabled=true \
 		--set participantSeeder.image.tag=$(IMAGE_TAG) \
 		--set participantSeeder.autoSeed.enabled=$(AUTO_SEED) \

@@ -1,4 +1,4 @@
-name: Snapshot dashboard image
+name: Snapshot edc-dashboard image
 
 # Intermediate (snapshot) build: every push to main that touches the dashboard
 # rebuilds the image and pushes it to GHCR tagged with a snapshot tag
@@ -8,7 +8,7 @@ name: Snapshot dashboard image
 on:
   push:
     branches: [main]
-    paths: ['dashboard/**']
+    paths: ['edc-dashboard/**']
   workflow_dispatch: {}
 
 concurrency:
@@ -56,13 +56,13 @@ jobs:
       - name: Compute snapshot tags
         id: tags
         run: |
-          IMG="ghcr.io/credativ/dataspace-components/dashboard"
+          IMG="ghcr.io/credativ/dataspace-components/edc-dashboard"
           echo "tags=${IMG}:${{ needs.meta.outputs.snapshot }},${IMG}:main" >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@v6
         with:
-          context: dashboard
-          file: dashboard/Dockerfile
+          context: edc-dashboard
+          file: edc-dashboard/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.tags.outputs.tags }}

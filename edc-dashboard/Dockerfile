@@ -40,7 +40,7 @@ RUN npm ci --omit=dev
 # Stage 3: minimal runtime image
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}
-ARG APP_USER=edc-system
+ARG APP_USER=edc-dashboard
 ARG APP_UID=10100
 
 ENV NODE_ENV=production \

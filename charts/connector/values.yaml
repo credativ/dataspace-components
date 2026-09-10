@@ -482,12 +482,12 @@ identityHub:
 
   affinity: {}
 
-edcSystem:
-  # Set to true to deploy the edc-system dashboard alongside the connector
+edcDashboard:
+  # Set to true to deploy the edc-dashboard alongside the connector
   enabled: false
 
   image:
-    repository: ghcr.io/credativ/dataspace-components/dashboard
+    repository: ghcr.io/credativ/dataspace-components/edc-dashboard
     pullPolicy: IfNotPresent
     # tag: "f98174e6"
     # tag: "18151e5d" # enhanced error handling
@@ -540,8 +540,8 @@ edcSystem:
     DEBUG: "*"
 
   # PostgreSQL is provisioned declaratively on the connector's shared CNPG
-  # cluster (see templates/edcSystem/postgres.*.yaml): a Database "edcsystem"
-  # + DatabaseRole "edcsystem" with a generated password in the
+  # cluster (see templates/edcDashboard/postgres.*.yaml): a Database "edcdashboard"
+  # + DatabaseRole "edcdashboard" with a generated password in the
   # <fullname>-db-credentials secret. No separate database instance or
   # operator is required. Startup ordering is handled by the shared
   # .Values.waitForDb init containers (same as identity-hub).
@@ -573,7 +573,7 @@ edcSystem:
   ingress:
     enabled: false
     className: ""
-    hostname: edc-system.local
+    hostname: edc-dashboard.local
     subpath: ""
     tls: false
     tlsCertificate: ""
@@ -587,7 +587,7 @@ edcSystem:
     - name: gateway
       sectionName: http
     hostnames:
-    - edc-system.local
+    - edc-dashboard.local
     rules:
     - matches:
       - path:

@@ -28,4 +28,4 @@ connector/edc-connector/src/main/java/org/eclipse/edc/sample/runtime/SeedVaultEx
 connector/transfer/transfer-00-prerequisites/connector/src/main/java/org/eclipse/edc/sample/runtime/SeedVaultExtension.java:private-key:52
 
 # Minified vendor JS — entropy false positive, not a secret.
-dashboard/public/assets/vendors/quill/quill.min.js:generic-api-key:7
+edc-dashboard/public/assets/vendors/quill/quill.min.js:generic-api-key:7

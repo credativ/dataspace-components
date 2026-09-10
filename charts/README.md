@@ -131,7 +131,7 @@ Layer 1a and 1b above in one command, no local `helm`/`ct` install required.
 
 ## Dashboard
 
-The dashboard is deployed as part of the `connector` chart (`edcSystem.*` values).
+The dashboard is deployed as part of the `connector` chart (`edcDashboard.*` values).
 
 ### Requirements
 
@@ -144,5 +144,5 @@ that the connector already depends on.
 
 ```bash
 cd ./connector
-helm upgrade --install -n participant-a --set edcSystem.enabled=true edc .
+helm upgrade --install -n participant-a --set edcDashboard.enabled=true edc .
 ```

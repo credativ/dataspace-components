@@ -1,27 +1,27 @@
-{{- if and .Values.edcSystem.enabled .Values.edcSystem.httpRoute.enabled }}
-{{- $fullName := include "edc-connector-edc-system.fullname" . -}}
-{{- $svcPort := .Values.edcSystem.service.port -}}
+{{- if and .Values.edcDashboard.enabled .Values.edcDashboard.httpRoute.enabled }}
+{{- $fullName := include "edc-connector-edc-dashboard.fullname" . -}}
+{{- $svcPort := .Values.edcDashboard.service.port -}}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: {{ $fullName }}
   labels:
-    {{- include "edc-connector-edc-system.labels" . | nindent 4 }}
-  {{- with .Values.edcSystem.httpRoute.annotations }}
+    {{- include "edc-connector-edc-dashboard.labels" . | nindent 4 }}
+  {{- with .Values.edcDashboard.httpRoute.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
   parentRefs:
-    {{- with .Values.edcSystem.httpRoute.parentRefs }}
+    {{- with .Values.edcDashboard.httpRoute.parentRefs }}
       {{- toYaml . | nindent 4 }}
     {{- end }}
-  {{- with .Values.edcSystem.httpRoute.hostnames }}
+  {{- with .Values.edcDashboard.httpRoute.hostnames }}
   hostnames:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    {{- range .Values.edcSystem.httpRoute.rules }}
+    {{- range .Values.edcDashboard.httpRoute.rules }}
     {{- with .matches }}
     - matches:
       {{- toYaml . | nindent 8 }}

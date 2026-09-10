@@ -20,7 +20,7 @@ from ruamel.yaml import YAML
 IMAGE_PINS = {
     "connector":          ("charts/connector/values.yaml",      ["image", "tag"]),
     "identity-hub":       ("charts/connector/values.yaml",      ["identityHub", "image", "tag"]),
-    "dashboard":          ("charts/connector/values.yaml",      ["edcSystem", "image", "tag"]),
+    "edc-dashboard":      ("charts/connector/values.yaml",      ["edcDashboard", "image", "tag"]),
     "participant-seeder": ("charts/connector/values.yaml",      ["participantSeeder", "image", "tag"]),
     "issuerservice":      ("charts/dataspace-core/values.yaml", ["image", "tag"]),
     "issuer-seeder":      ("charts/dataspace-core/values.yaml", ["issuerSeeder", "image", "tag"]),

@@ -170,7 +170,7 @@ image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.App
 ```
 
 Override `image.tag` to pin a specific published image (a release SemVer or a snapshot
-tag). The same override exists for `identityHub`, `edcSystem` (the dashboard), and
+tag). The same override exists for `identityHub`, `edcDashboard` (the dashboard), and
 `participantSeeder` in the connector chart:
 
 ```yaml
@@ -194,7 +194,7 @@ All artifacts live under `ghcr.io/credativ/dataspace-components/`.
 | `connector` | `connector/**` | `X.Y.Z` (+ `latest` if stable) | `<timestamp>-<branch>-<sha>`, `main` |
 | `identity-hub` | same as `connector` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 | `issuerservice` | same as `connector` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
-| `dashboard` | `dashboard/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
+| `edc-dashboard` | `edc-dashboard/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 | `issuer-seeder` | `seeders/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 | `participant-seeder` | `seeders/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 

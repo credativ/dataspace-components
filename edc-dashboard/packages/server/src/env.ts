@@ -9,8 +9,8 @@ function buildDatabaseUrl(): string {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
   const host = process.env.PGHOST ?? 'localhost';
   const port = process.env.PGPORT ?? '5432';
-  const db = process.env.PGDATABASE ?? 'edcsystem';
-  const user = process.env.PGUSER ?? 'edcsystem';
+  const db = process.env.PGDATABASE ?? 'edcdashboard';
+  const user = process.env.PGUSER ?? 'edcdashboard';
   const password = process.env.PGPASSWORD ?? '';
   const auth = password ? `${encodeURIComponent(user)}:${encodeURIComponent(password)}` : encodeURIComponent(user);
   return `postgres://${auth}@${host}:${port}/${db}`;

@@ -1,0 +1,14 @@
+{{- if .Values.edcDashboard.enabled }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ include "edc-connector-edc-dashboard.fullname" . }}-database
+  labels:
+    {{- include "edc-connector-edc-dashboard.labels" . | nindent 4 }}
+spec:
+  cluster:
+    name: {{ include "edc-connector.fullname" . }}
+  name: edcdashboard
+  owner: edcdashboard
+{{- end }}
