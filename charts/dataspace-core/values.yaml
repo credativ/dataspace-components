@@ -27,7 +27,7 @@ image:
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   # tag: "132bf034"
-  tag: "55a52683"
+  tag: "main"
 
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
@@ -261,8 +261,8 @@ issuerSeeder:
   image:
     repository: ghcr.io/credativ/dataspace-components/issuer-seeder
     pullPolicy: IfNotPresent
-    # Overrides the image tag whose default is the chart appVersion.
-    tag: ""
+    # "main" tracks the latest build; pin a snapshot or release tag to override.
+    tag: "main"
 
   # Overrides the admin API (attestations/credentialdefinitions/holders) target,
   # which otherwise defaults to the same host as ISSUER_DOMAIN. The admin API runs
