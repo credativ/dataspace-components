@@ -3,8 +3,8 @@ name: Snapshot seeder images
 # Intermediate (snapshot) builds: every push to main that touches the seeders
 # rebuilds both seeder images and pushes them to GHCR tagged with a snapshot tag
 # <UTC timestamp>-<branch>-<short SHA> (computed once so both images share it)
-# plus a moving `main` tag. Released, SemVer-tagged images come from
-# publish-seeders.yml instead.
+# plus a moving `main` tag. Released, SemVer-tagged images are produced by
+# promoting a snapshot via promote-release.yml (retag, not rebuild).
 on:
   push:
     branches: [main]

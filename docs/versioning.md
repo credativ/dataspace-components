@@ -76,11 +76,8 @@ Snapshot and Promote/Publish workflows can also be started manually via
 **workflow_dispatch** (for Promote, select the target `release-*` tag as the ref, or pass
 the version explicitly).
 
-> **Legacy image-publish workflows.** `publish-connector.yml`, `publish-dashboard.yml`,
-> and `publish-seeders.yml` still exist and trigger on `<component>-v*` tags, rebuilding
-> images from a tag. The promotion flow above supersedes them (it retags the tested
-> snapshot instead of rebuilding), so those tags are not pushed in the normal release
-> process.
+Images are only ever built by the snapshot workflows; a release reuses one of those
+builds by retagging it. There is no rebuild-from-tag path for images.
 
 ---
 
