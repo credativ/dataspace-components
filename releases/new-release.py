@@ -21,8 +21,9 @@ lockstep), so charts are not listed separately.
 After writing releases/<version>.yaml the scaffolder pins the charts to the
 manifest (via hack/pin-charts.py) and commits the manifest AND the pinned charts
 in a SINGLE, self-contained commit. Pushing the resulting `release-<version>`
-tag then triggers the promote-release workflow, which only retags the images in
-GHCR (the chart pinning already rode in with the commit).
+tag then triggers the promote-release workflow, which retags the images in GHCR
+and publishes both Helm charts at that version (the pins already rode in with the
+commit) — there are no separate chart-*-v* tags.
 
 Requirements: `gh` authenticated with the `read:packages` scope
 (`gh auth refresh -s read:packages`).

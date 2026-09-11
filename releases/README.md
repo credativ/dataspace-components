@@ -122,16 +122,11 @@ never touch chart internals:
    scaffolder committed to, review the manifest + chart diff, merge). Because the
    pin already rode in with the commit, no separate auto-PR is opened.
 3. Push the `release-<version>` tag (the scaffolder can do this for you). This
-   triggers **Promote release**, which only retags the images in GHCR — the
-   charts were pinned in the release commit. To run it manually instead, use
+   triggers **Promote release**, which does the whole release: it retags the
+   images in GHCR, then publishes both Helm charts at `<version>` (the charts were
+   pinned in the release commit; the publish job is gated on the image promotion).
+   There are no separate `chart-*-v*` tags. To run it manually instead, use
    Actions → Run workflow on the tag, or pass the version explicitly.
-4. Push the chart tags to publish the charts (validated against `Chart.yaml` by
-   `publish-charts.yml`). Both use the release version:
-   ```bash
-   git tag chart-connector-v<version>
-   git tag chart-dataspace-core-v<version>
-   git push origin --tags
-   ```
 
 ## Safety notes
 

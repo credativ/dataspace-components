@@ -32,14 +32,10 @@ releases/new-release.py --show          # just print detected builds + suggestio
 #    open a PR for the scaffolder's branch, review the diff, merge.
 
 # 3. Push the release-<version> tag (the scaffolder can do this for you). This runs
-#    the "Promote release" workflow: it only retags the source snapshot images to
-#    the release version in GHCR (the charts are already pinned in the commit).
+#    the "Promote release" workflow, which does the whole release: it retags the
+#    source snapshot images to the release version in GHCR, then publishes both
+#    Helm charts (already pinned in the commit) at that version. No chart-*-v* tags.
 git push origin release-<version>       # if not already pushed by the scaffolder
-
-# 4. Publish the charts: push the chart tags (publish-charts.yml packages + pushes).
-git tag chart-connector-v<version>
-git tag chart-dataspace-core-v<version>
-git push origin --tags
 ```
 
 - `<version>` is a SemVer, e.g. `0.1.0`. It is the release version **and** both charts'
@@ -60,8 +56,7 @@ git push origin --tags
 |---|---|---|---|
 | **CI** (`ci-*.yml`, `secret-scan.yml`) | push / PR to `main` (path-filtered) | Lint, build, test, secret scan | No |
 | **Snapshot** (`snapshot-*.yml`) | push to `main` (path-filtered) | Intermediate builds off the tip of `main` | Yes — snapshot-tagged |
-| **Promote** (`promote-release.yml`) | push of a `release-*` git tag | Retag a snapshot build to a release version (charts already pinned in the commit) | Yes — retag, no rebuild |
-| **Publish charts** (`publish-charts.yml`) | push of a `chart-*-v*` git tag | Package + push the OCI charts | Yes — SemVer chart |
+| **Promote** (`promote-release.yml`) | push of a `release-*` git tag | Retag the snapshot images to the release version, then publish both charts (already pinned in the commit) | Yes — images (retag) + charts |
 
 ```mermaid
 flowchart TD
@@ -71,9 +66,8 @@ flowchart TD
     Commit["release commit<br/>releases/&lt;version&gt;.yaml + pinned charts<br/>(new-release.py)"]
     Commit -->|"merge to main"| Main[("main")]
     Commit -->|"push release-&lt;version&gt; tag"| Promote["promote-release.yml"]
-    Promote -->|"retag source → X.Y.Z (+ latest if stable)"| Reg
-    Main -->|"push chart-*-v&lt;version&gt;"| PubCharts["publish-charts.yml"]
-    PubCharts -->|"helm push charts/*:X.Y.Z"| Reg
+    Promote -->|"A. retag source → X.Y.Z (+ latest if stable)"| Reg
+    Promote -->|"B. helm push charts/*:X.Y.Z (after A)"| Reg
 ```
 
 Snapshot and Promote/Publish workflows can also be started manually via
@@ -125,10 +119,14 @@ targets **in the release commit itself** — `releases/new-release.py` runs
 `hack/pin-charts.py` and commits the manifest together with the charts'
 `values.yaml` image tags and both charts' `Chart.yaml` `version:` set to the
 release version. When the `release-<version>` tag is pushed, the
-`promote-release.yml` workflow reads that manifest and, for each image, **retags**
-the existing snapshot build (`source`) to its release version (`target`) in GHCR —
-the released image is bit-identical to the snapshot that was tested. The workflow
-does not touch the charts; that already happened in the commit.
+`promote-release.yml` workflow runs the whole release. First it reads that manifest
+and, for each image, **retags** the existing snapshot build (`source`) to its
+release version (`target`) in GHCR —
+the released image is bit-identical to the snapshot that was tested (it does not
+touch the charts; that already happened in the commit). Then it **publishes** both
+Helm charts at the release version — the charts were pinned in the tagged commit,
+so this job only packages and pushes them, gated on the image promotion so a
+published chart never references a tag that does not yet exist.
 
 Guarantees enforced by the workflow:
 
@@ -136,6 +134,8 @@ Guarantees enforced by the workflow:
 - The `target` release tag must **not** already exist — release tags are immutable; bump
   the target instead of overwriting.
 - `latest` moves onto the promoted images only when the manifest's `channel` is `stable`.
+- Chart publishing runs only after the images are promoted, and fails fast if a chart's
+  `Chart.yaml` version disagrees with the release version.
 
 The `channel` also shapes the version. `stable` releases carry a clean `X.Y.Z`.
 `preview`/`rc` releases carry a running `-preview-N`/`-rc-N` SemVer pre-release
@@ -143,17 +143,17 @@ suffix (N counts up per base version, sourced from the existing
 `releases/<base>-<channel>-*.yaml` manifests) on both the `version` and every image
 `target`, so a pre-release is version-wise distinct from the eventual stable release
 (e.g. `0.2.0-preview-1` → `0.2.0-preview-2` → … → `0.2.0`). The suffix rides through
-untouched: `hack/pin-charts.py` pins the charts to it, `crane` retags to it, and
-`publish-charts.yml` validates it (a `-preview-N` suffix contains no `-v`, so
-`chart-connector-v0.2.0-preview-1` still parses correctly).
+untouched: `hack/pin-charts.py` pins the charts to it, `crane` retags the images to
+it, and the chart publish uses it verbatim as the OCI chart version.
 
 The manifest format and the full procedure live in
 [`../releases/README.md`](../releases/README.md).
 
-Charts are published in a second step: once the release commit is on `main`, pushing
-`chart-connector-v<version>` / `chart-dataspace-core-v<version>` runs `publish-charts.yml`,
-which validates the tag version against `Chart.yaml`, runs `helm dependency build`
-(honouring the committed `Chart.lock`), and `helm push`es the OCI chart.
+The charts are published by the same `release-<version>` tag, in the `publish-charts`
+job of `promote-release.yml` (after the images are promoted): it validates each
+chart's `Chart.yaml` version against the release version, runs `helm dependency
+build` (honouring the committed `Chart.lock`), and `helm push`es the OCI chart.
+There are no separate `chart-*-v*` tags.
 
 ---
 
@@ -167,7 +167,7 @@ Eclipse EDC version**.
 
 The **charts** are versioned in lockstep with the release: the release `version` is both
 charts' `Chart.yaml` `version:`. That version — carried by `releases/<version>.yaml`, the
-`release-<version>` tag, the `chart-*-v<version>` tags, and both `Chart.yaml` files — is
+`release-<version>` tag, and both `Chart.yaml` files — is
 what a consumer installs and perceives as "the version of the system"; the images are
 internal building blocks the charts pin.
 
@@ -230,18 +230,21 @@ and `latest` is not moved.
 
 ### Helm charts (OCI)
 
-| Chart (`Chart.yaml` name) | Directory | Release tag → version | Snapshot version |
+| Chart (`Chart.yaml` name) | Directory | Published version | Snapshot version |
 |---|---|---|---|
-| `edc-connector` | `charts/connector` | `chart-connector-vX.Y.Z` → `X.Y.Z` | `X.Y.Z-<timestamp>.<branch>.g<sha>` |
-| `dataspace-core` | `charts/dataspace-core` | `chart-dataspace-core-vX.Y.Z` → `X.Y.Z` | `X.Y.Z-<timestamp>.<branch>.g<sha>` |
+| `edc-connector` | `charts/connector` | `X.Y.Z` (via the `release-<version>` tag) | `X.Y.Z-<timestamp>.<branch>.g<sha>` |
+| `dataspace-core` | `charts/dataspace-core` | `X.Y.Z` (via the `release-<version>` tag) | `X.Y.Z-<timestamp>.<branch>.g<sha>` |
 
-`charts/common` is a **library chart** consumed via `file://` by the two application
-charts; it is never published on its own. Note the connector chart's directory
-(`charts/connector`) differs from its published name (`edc-connector`).
+Both charts are published together by the `release-<version>` tag (the
+`publish-charts` job of `promote-release.yml`); there are no per-chart
+`chart-*-v*` tags. `charts/common` is a **library chart** consumed via `file://`
+by the two application charts; it is never published on its own. Note the
+connector chart's directory (`charts/connector`) differs from its published name
+(`edc-connector`).
 
 Like the images, the chart release version is a clean `X.Y.Z` for `stable` releases
 and carries the `-preview-N` / `-rc-N` suffix for `preview`/`rc` releases (e.g.
-`chart-connector-v0.2.0-preview-1` → `0.2.0-preview-1`).
+`0.2.0-preview-1`).
 
 ---
 
