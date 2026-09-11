@@ -24,6 +24,7 @@ IMAGE_PINS = {
     "participant-seeder": ("charts/connector/values.yaml",      ["participantSeeder", "image", "tag"]),
     "issuerservice":      ("charts/dataspace-core/values.yaml", ["image", "tag"]),
     "issuer-seeder":      ("charts/dataspace-core/values.yaml", ["issuerSeeder", "image", "tag"]),
+    "issuer-dashboard":   ("charts/dataspace-core/values.yaml", ["issuerDashboard", "image", "tag"]),
 }
 
 # Every chart's Chart.yaml gets its `version:` set to the manifest's `version`.
