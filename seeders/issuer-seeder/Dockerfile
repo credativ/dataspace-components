@@ -8,11 +8,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libnss-resolve 
 WORKDIR /app
 
 COPY requirements.txt ./
-COPY web/requirements.txt web/
-RUN pip install --no-cache-dir -r requirements.txt -r web/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY initialize_issuer.py .
-COPY web/ web/
 
 RUN mkdir -p definitions/attestations \
              definitions/credentials \
