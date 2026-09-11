@@ -51,13 +51,14 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
-Derive the issuer base URL (scheme + hostname + subpath).
-If issuerSeeder.ingress.hostname is set, use it; otherwise fall back to ingress.hostname.
+Derive the issuer base URL (scheme + hostname + subpath) the seeder targets.
+If issuerSeeder.issuerHostname is set (e.g. an in-cluster Service host:port for
+bypass/e2e), use it; otherwise fall back to ingress.hostname.
 Uses https when ingress.tls=true, http otherwise.
-The Python seeder app appends the API paths (e.g. /api/identity/... or /api/admin/...) itself.
+The Python seeder appends the API paths (e.g. /api/identity/... or /api/admin/...) itself.
 */}}
 {{- define "dataspace-core-issuer-seeder.issueradminURL" -}}
-{{- $hostname := coalesce .Values.issuerSeeder.ingress.hostname .Values.ingress.hostname -}}
+{{- $hostname := coalesce .Values.issuerSeeder.issuerHostname .Values.ingress.hostname -}}
 {{- $scheme := ternary "https" "http" .Values.ingress.tls -}}
 {{- $subpath := .Values.ingress.subpath | default "" -}}
 {{- printf "%s://%s%s" $scheme $hostname $subpath -}}

@@ -1,0 +1,33 @@
+{{- if and .Values.issuerDashboard.enabled .Values.issuerDashboard.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}
+  labels:
+    {{- include "dataspace-core-issuer-dashboard.labels" . | nindent 4 }}
+  {{- include "common.ingress.annotations" (dict "ingress" .Values.issuerDashboard.ingress "context" $) | nindent 2 }}
+spec:
+  {{ include "common.ingress.class" (dict "ingress" .Values.issuerDashboard.ingress "context" $) }}
+  {{- $hostname := coalesce .Values.issuerDashboard.ingress.hostname .Values.ingress.hostname }}
+  {{- if .Values.issuerDashboard.ingress.tls }}
+  tls:
+    - hosts:
+        - {{ $hostname | quote }}
+      {{- if .Values.issuerDashboard.ingress.tlsCertificate }}
+      secretName: {{ .Values.issuerDashboard.ingress.tlsCertificate }}
+      {{- else }}
+      secretName: {{ $hostname }}-tls
+      {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ $hostname | quote }}
+      http:
+        paths:
+          - path: {{ .Values.issuerDashboard.basePath | default "/" }}
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}
+                port:
+                  number: {{ .Values.issuerDashboard.service.port }}
+{{- end }}

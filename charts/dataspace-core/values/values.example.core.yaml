@@ -18,12 +18,14 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt"
 
-issuerSeeder:
+# Interactive Issuer Service management dashboard (successor of the old
+# issuer-seeder web UI). Uses a dedicated database on the shared CNPG cluster.
+issuerDashboard:
   enabled: true
+  basePath: /issuer-dashboard
   ingress:
     enabled: true
     className: "nginx"
-    subpath: /issuer-seeder
     tls: true
     annotations:
       cert-manager.io/cluster-issuer: "letsencrypt"

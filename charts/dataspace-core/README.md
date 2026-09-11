@@ -65,23 +65,40 @@ The chart fails fast if any of these are missing:
 | `issuerservice.clientCertificate.data` | `""` | PKCS12 client certificate for mTLS outbound (base64-encoded) |
 | `issuerservice.arguments` | `""` | Extra JVM arguments, e.g. `--log-level=debug` |
 
-### Issuer Seeder Dashboard
+### Issuer Dashboard
 
-An optional web UI for managing the Issuer Service (creating attestation definitions, credential types, and participant records).
+An optional web UI (React/Fastify, own PostgreSQL database) for managing the
+Issuer Service — issuers, attestation/credential definitions, holders, issued
+credentials, and reusable definition templates. Successor of the former
+issuer-seeder web UI. See [`docs/seeding.md`](../../docs/seeding.md) for usage.
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `issuerSeeder.enabled` | `false` | Deploy the Issuer Seeder dashboard |
-| `issuerSeeder.ingress.enabled` | `false` | Enable Ingress for the dashboard |
-| `issuerSeeder.ingress.hostname` | `""` | Hostname for the dashboard |
-| `issuerSeeder.ingress.subpath` | `"/issuer-seeder"` | Path prefix for the dashboard |
-| `issuerSeeder.ingress.tls` | `true` | Enable TLS |
-| `issuerSeeder.ingress.annotations` | `{}` | Additional Ingress annotations |
-| `issuerSeeder.dashboard.user` | `"admin"` | Login username |
-| `issuerSeeder.dashboard.password` | `""` | Login password; leave empty to disable authentication |
-| `issuerSeeder.dashboard.sessionSecret` | `""` | Secret for signing session cookies; a random key is generated per restart if unset |
+| `issuerDashboard.enabled` | `false` | Deploy the Issuer Dashboard |
+| `issuerDashboard.basePath` | `"/"` | URL prefix the SPA + API are served under |
+| `issuerDashboard.issuerDomain` | `""` | Override the Issuer Service identity-API base URL (derived from ingress otherwise) |
+| `issuerDashboard.adminDomain` | `""` | Override the Issuer Service admin-API base URL (defaults to the issuer domain) |
+| `issuerDashboard.initialUser` | `{...}` | Initial admin login, created on first startup if no users exist |
+| `issuerDashboard.sessionSecret` | `""` | Secret for signing session cookies; set a stable value in production |
+| `issuerDashboard.ingress.enabled` | `false` | Enable Ingress for the dashboard |
+| `issuerDashboard.ingress.hostname` | `""` | Hostname for the dashboard (falls back to `ingress.hostname`) |
+| `issuerDashboard.ingress.tls` | `true` | Enable TLS |
 
-The dashboard is available at `https://<hostname>/issuer-seeder` when enabled. See `docs/seeding.md` for usage.
+### Issuer Seeder (deploy-time seeding)
+
+A one-shot Helm hook Job that seeds definitions into the Issuer Service on
+install/upgrade (`initialize_issuer.py`). No long-running dashboard — the UI now
+lives in `issuerDashboard` above. See [`docs/auto-seeding.md`](../../docs/auto-seeding.md).
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `issuerSeeder.autoSeed.enabled` | `false` | Run the seeder Job after install/upgrade |
+| `issuerSeeder.definitions.participants` | `[]` | Participant/holder definitions to seed |
+| `issuerSeeder.definitions.attestations` | `[]` | Attestation definitions to seed |
+| `issuerSeeder.definitions.credentials` | `[]` | Credential definitions to seed |
+| `issuerSeeder.issuerHostname` | `""` | Override the ISSUER_DOMAIN host the seeder targets |
+| `issuerSeeder.adminDomain` | `""` | Override the admin-API target of the seeder |
+| `issuerSeeder.trustedCaCertPem` | `""` | Extra CA PEM the seeder should trust |
 
 ### Ingress
 
@@ -216,7 +233,8 @@ Test suites in `tests/`:
 |---|---|
 | `deployment_test.yaml` | Image, ports (10010), probes, volume conditionals |
 | `service_selector_test.yaml` | Selector consistency for the Issuer Service |
-| `issuer_seeder_toggle_test.yaml` | `issuerSeeder.enabled` on/off |
+| `issuer_seeder_definitions_test.yaml` | Seeder Job/ConfigMap rendering from `issuerSeeder.definitions` |
+| `issuer_dashboard_toggle_test.yaml` | `issuerDashboard.enabled` on/off + config secret |
 
 ### In-Cluster Health Checks
 
@@ -231,7 +249,7 @@ Endpoints checked:
 
 ## Post-Installation
 
-After deployment, seed the participant memberships using the issuer seeder script or the Issuer Seeder dashboard:
+After deployment, seed the participant memberships using the issuer-seeder auto-seed Job / script, or interactively via the Issuer Dashboard:
 
 ```bash
 # See seeders/issuer-seeder for details

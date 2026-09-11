@@ -250,19 +250,29 @@ database:
 waitForDb:
   enabled: true
   image: busybox:1.36
+  # Used by the issuer-dashboard's second initContainer, which additionally waits
+  # for its "issuerdashboard" Database/DatabaseRole (declared on the shared
+  # Cluster) to actually authenticate - the Cluster's "-rw" Service can accept
+  # TCP connections before CNPG has finished reconciling that Database/DatabaseRole.
+  postgresClientImage: postgres:18-alpine
   # Generous default: CNPG Cluster bootstrap (especially with initdb SQL) can
   # take a while on a resource-constrained node.
   timeoutSeconds: 300
 
+# Seed the issuer service (participants/attestations/credential definitions) via a
+# one-shot Helm hook Job running initialize_issuer.py. The interactive management
+# UI has moved to the separate `issuerDashboard` below.
 issuerSeeder:
-  # Set to true to deploy the issuer-seeder dashboard alongside the issuerservice
-  enabled: false
-
   image:
     repository: ghcr.io/credativ/dataspace-components/issuer-seeder
     pullPolicy: IfNotPresent
     # "main" tracks the latest build; pin a snapshot or release tag to override.
     tag: "main"
+
+  # Overrides the ISSUER_DOMAIN host the seeder targets, which otherwise derives
+  # from ingress.hostname. Set to an in-cluster Service host:port when bypassing
+  # Ingress (e.g. hitting the Service directly in a local test cluster).
+  issuerHostname: ""
 
   # Overrides the admin API (attestations/credentialdefinitions/holders) target,
   # which otherwise defaults to the same host as ISSUER_DOMAIN. The admin API runs
@@ -317,35 +327,101 @@ issuerSeeder:
     #   format: "VC1_0_JWT"
     #   validity: 31536000
 
-  replicaCount: 1
-
-  service:
-    type: ClusterIP
-    port: 8001
-
-  ingress:
-    enabled: false
-    className: ""
-    hostname: ""
-    subpath: "/issuer-seeder"
-    tls: true
-    tlsCertificate: ""
-    annotations: {}
-
   serviceAccount:
     create: true
     automount: false
     annotations: {}
     name: ""
 
-  # Dashboard authentication. Set password to enable login protection.
-  dashboard:
-    user: "admin"
-    # Leave empty to disable authentication (e.g. for local development).
-    password: ""
-    # Secret key for signing session cookies. A random key is generated on each
-    # pod start if unset, which invalidates sessions on restarts.
-    sessionSecret: ""
+# React/Mantine + Fastify dashboard for the Issuer Service. Successor of the
+# FastAPI issuer-seeder web UI (issuerSeeder above), rebuilt on the edc-dashboard
+# stack. Persists to a dedicated database on the shared CNPG cluster.
+issuerDashboard:
+  # Set to true to deploy the issuer-dashboard alongside the issuerservice.
+  enabled: false
+
+  image:
+    repository: ghcr.io/credativ/dataspace-components/issuer-dashboard
+    pullPolicy: IfNotPresent
+    # "main" tracks the latest build; pin a snapshot or release tag to override.
+    tag: "main"
+
+  replicaCount: 1
+
+  # Base path the dashboard is served under (e.g. "/issuer-dashboard"). The SPA
+  # and API honour this for reverse-proxy sub-path hosting.
+  basePath: "/"
+
+  # Initial dashboard user, created on first startup if no users exist yet.
+  initialUser:
+    email: test@test.com
+    username: test
+    password: test
+
+  # Override the Issuer Service (identity API) base URL. If empty, it is derived
+  # from issuerSeeder.issuerHostname / ingress.hostname and ingress.subpath.
+  issuerDomain: ""
+  # Optional separate base URL for the admin API (attestations / credential
+  # definitions / holders). Defaults to the issuer domain when empty.
+  adminDomain: ""
+
+  # PEM of an extra CA certificate the dashboard should trust for Issuer Service
+  # calls (added on top of the system CA bundle). Only needed when the Issuer
+  # Service is reached over a self-signed-cert endpoint (e.g. a local test cluster).
+  trustedCaCertPem: ""
+
+  # Secret key for signing session cookies. A random key is generated on each pod
+  # start if unset, which invalidates sessions on restarts and across replicas.
+  sessionSecret: ""
+
+  # Additional environment variables injected into the container.
+  additionalVars: {}
+
+  # PostgreSQL is provisioned declaratively on the shared CNPG cluster (see
+  # templates/issuerDashboard/postgres.*.yaml): a Database "issuerdashboard" +
+  # DatabaseRole "issuerdashboard" with a generated password in the
+  # <fullname>-db-credentials secret. Startup ordering is handled by the shared
+  # .Values.waitForDb init containers.
+
+  serviceAccount:
+    create: true
+    automount: true
+    annotations: {}
+    name: ""
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  ingress:
+    enabled: false
+    className: ""
+    hostname: ""
+    tls: true
+    tlsCertificate: ""
+    annotations: {}
+
+  # -- Expose the service via gateway-api HTTPRoute
+  httpRoute:
+    enabled: false
+    annotations: {}
+    parentRefs:
+      - name: gateway
+        sectionName: http
+    hostnames:
+      - issuer-dashboard.local
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 100
+    targetCPUUtilizationPercentage: 80
+    # targetMemoryUtilizationPercentage: 80
 
   podAnnotations: {}
   podLabels: {}

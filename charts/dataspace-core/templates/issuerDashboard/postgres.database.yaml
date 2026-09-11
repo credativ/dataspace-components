@@ -1,0 +1,14 @@
+{{- if .Values.issuerDashboard.enabled }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}-database
+  labels:
+    {{- include "dataspace-core-issuer-dashboard.labels" . | nindent 4 }}
+spec:
+  cluster:
+    name: {{ include "dataspace-core.fullname" . }}
+  name: issuerdashboard
+  owner: issuerdashboard
+{{- end }}
