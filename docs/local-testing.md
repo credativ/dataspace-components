@@ -102,6 +102,7 @@ release pipeline):
 | `identity-hub` | `build` | `connector/identity-hub/src/main/docker/Dockerfile` |
 | `issuerservice` | `build` | `connector/issuerservice/src/main/docker/Dockerfile` |
 | `edc-dashboard` | — (self-contained) | `edc-dashboard/Dockerfile` |
+| `issuer-dashboard` | — (self-contained) | `issuer-dashboard/Dockerfile` |
 | `issuer-seeder` | — (self-contained) | `seeders/issuer-seeder/Dockerfile` |
 | `participant-seeder` | — (self-contained) | `seeders/participant-seeder/Dockerfile` |
 

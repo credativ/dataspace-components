@@ -254,4 +254,4 @@ helm upgrade <release> charts/connector ...
 
 ### Definitions not applied
 
-If the seeder reports that a resource already exists but differs, and `--sync` did not update it, check whether the definition JSON matches what the server returns. The script normalizes types and strips read-only fields (`createdAt`, `lastModifiedAt`, `id` for some resources) before comparing. Use the [Issuer Seeder Dashboard](seeding.md) to inspect the current server state.
+If the seeder reports that a resource already exists but differs, and `--sync` did not update it, check whether the definition JSON matches what the server returns. The script normalizes types and strips read-only fields (`createdAt`, `lastModifiedAt`, `id` for some resources) before comparing. Use the [Issuer Dashboard](seeding.md) to inspect the current server state.
