@@ -45,8 +45,11 @@ git push origin --tags
   version (lockstep).
 - Each **image** has its own product SemVer; you set the per-image `target` in the
   manifest (the scaffolder proposes the next patch, or `0.1.0` for a first release).
-- Set `channel: stable` in the manifest to move `latest` onto the promoted images;
-  `preview`/`rc` leaves `latest` untouched.
+- Set `channel: stable` in the manifest for a clean `X.Y.Z` that also moves `latest`
+  onto the promoted images. `channel: preview`/`rc` instead give the `version` and
+  every image `target` a running `-preview-N`/`-rc-N` pre-release suffix (N per base
+  version, e.g. `0.2.0-preview-1`) and leave `latest` untouched — the scaffolder
+  applies the suffix.
 
 ---
 
@@ -130,6 +133,16 @@ Guarantees enforced by the workflow:
   the target instead of overwriting.
 - `latest` moves onto the promoted images only when the manifest's `channel` is `stable`.
 
+The `channel` also shapes the version. `stable` releases carry a clean `X.Y.Z`.
+`preview`/`rc` releases carry a running `-preview-N`/`-rc-N` SemVer pre-release
+suffix (N counts up per base version, sourced from the existing
+`releases/<base>-<channel>-*.yaml` manifests) on both the `version` and every image
+`target`, so a pre-release is version-wise distinct from the eventual stable release
+(e.g. `0.2.0-preview-1` → `0.2.0-preview-2` → … → `0.2.0`). The suffix rides through
+untouched: `crane` retags to it, `hack/pin-charts.py` pins the charts to it, and
+`publish-charts.yml` validates it (a `-preview-N` suffix contains no `-v`, so
+`chart-connector-v0.2.0-preview-1` still parses correctly).
+
 The manifest format and the full procedure live in
 [`../releases/README.md`](../releases/README.md).
 
@@ -203,6 +216,10 @@ The three Java images (`connector`, `identity-hub`, `issuerservice`) are built t
 from one `connector/**` change and share a snapshot tag. All images are multi-arch
 (`linux/amd64` + `linux/arm64`).
 
+The `X.Y.Z` release tag is a clean SemVer for `stable` releases; for `preview`/`rc`
+releases it carries a running pre-release suffix (`X.Y.Z-preview-N` / `X.Y.Z-rc-N`),
+and `latest` is not moved.
+
 > **Not published as images:** `seeders/provider-seeder` runs as a bare script (no
 > Dockerfile); `connector/registrationservice/` and the `seeders/*/web/` Dockerfiles are
 > not wired into any workflow. See [`local-testing.md`](local-testing.md).
@@ -217,6 +234,10 @@ from one `connector/**` change and share a snapshot tag. All images are multi-ar
 `charts/common` is a **library chart** consumed via `file://` by the two application
 charts; it is never published on its own. Note the connector chart's directory
 (`charts/connector`) differs from its published name (`edc-connector`).
+
+Like the images, the chart release version is a clean `X.Y.Z` for `stable` releases
+and carries the `-preview-N` / `-rc-N` suffix for `preview`/`rc` releases (e.g.
+`chart-connector-v0.2.0-preview-1` → `0.2.0-preview-1`).
 
 ---
 
