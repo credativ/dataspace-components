@@ -22,7 +22,8 @@ release is bit-identical to what was tested. See
 
 ```yaml
 version: "0.1.0"           # release version = both charts' version (lockstep)
-channel: stable            # stable → move `latest`; preview/rc → don't
+channel: stable            # stable → clean X.Y.Z, move `latest`;
+                           # preview/rc → -preview-N/-rc-N suffix, don't move `latest`
 
 images:
   # source = a snapshot tag built by snapshot-*.yml: <UTC timestamp>-<branch>-<short SHA>
@@ -37,6 +38,36 @@ images:
 
 # No `charts:` block — both charts take the release `version` above.
 ```
+
+### Channels and pre-release suffixes
+
+The `channel` shapes the version:
+
+- `stable` — a clean `X.Y.Z`. The promoted images also receive the floating
+  `latest` tag.
+- `preview` / `rc` — the `version` **and** every image `target` carry a running
+  `-preview-N` / `-rc-N` pre-release suffix, with `N` counting up per base version
+  (`preview-1`, `preview-2`, …). `latest` is left untouched. This makes a
+  pre-release version-wise distinct from the eventual stable release, and since
+  the `version` carries the suffix so do the file name (`releases/<version>.yaml`),
+  the git tag (`release-<version>`), and both charts' `Chart.yaml` `version:`.
+
+A preview manifest for the next `0.2.0` therefore looks like:
+
+```yaml
+version: "0.2.0-preview-1"
+channel: preview
+
+images:
+  connector:          { source: 20260909T143012Z-main-1a2b3c4d, target: 0.2.0-preview-1 }
+  # …every target carries the same -preview-1 suffix…
+```
+
+The scaffolder (`releases/new-release.py`) computes `N` from the existing
+`releases/<base>-<channel>-*.yaml` manifests and applies the suffix for you; when
+writing a preview/rc manifest by hand, add it yourself. `0.2.0-preview-1` is a
+valid SemVer 2.0 pre-release, so `crane`, `helm package`, and the promote/publish
+workflows accept it unchanged.
 
 ## Versioning
 

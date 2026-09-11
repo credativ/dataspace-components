@@ -19,10 +19,15 @@
 # (release-<version>) whose push triggers the promote-release workflow.
 version: "0.1.0"
 
-# Release channel. "stable" moves the floating `latest` tag onto the promoted
-# images; "preview"/"rc" leaves `latest` untouched. This replaces the old
-# "does the tag contain a '-'?" heuristic, which no longer works once every
-# release label carries a `-N` suffix.
+# Release channel, which shapes the version:
+#   stable          → a clean `X.Y.Z`; moves the floating `latest` tag onto the
+#                     promoted images.
+#   preview / rc    → the version and every image `target` carry a running
+#                     `-preview-N` / `-rc-N` pre-release suffix (N counts up per
+#                     base version); `latest` is left untouched. A pre-release is
+#                     thus version-wise distinct from the eventual stable release,
+#                     e.g. `0.2.0-preview-1`. The scaffolder applies the suffix;
+#                     when writing a preview/rc manifest by hand, add it yourself.
 channel: stable
 
 images:

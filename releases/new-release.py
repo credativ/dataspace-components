@@ -8,6 +8,13 @@ proposes:
     (independent of the upstream EDC version), defaulting to the next patch of
     its highest existing release tag, or 0.1.0 for the first release.
 
+The `channel` decides the version shape: `stable` promotes a clean `X.Y.Z`, while
+`preview`/`rc` append a running `-preview-N`/`-rc-N` pre-release suffix (N counts
+up per base version, taken from the existing releases/<base>-<channel>-*.yaml
+manifests). The suffix applies to both the manifest `version` (hence the chart
+versions) and every image `target`, so a pre-release is version-wise distinct from
+the eventual stable release.
+
 The manifest's own `version` is also the chart version (both charts, in
 lockstep); hack/pin-charts.py applies it, so charts are not listed separately.
 
@@ -38,6 +45,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT_RE = re.compile(r"^\d{8}T\d{6}Z-.+-[0-9a-f]{8}$")
 LEGACY_SHA_RE = re.compile(r"^[0-9a-f]{8,40}$")
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+# A running pre-release label: <base X.Y.Z>-<channel>-<N>, e.g. 0.2.0-preview-1.
+PRERELEASE_RE = re.compile(r"^(\d+\.\d+\.\d+)-(preview|rc)-(\d+)$")
 
 
 def is_snapshot(tag):
@@ -159,6 +168,28 @@ def next_semver_patch(semver_tags):
     return f"{a}.{b}.{c + 1}"
 
 
+def next_prerelease_number(base, channel):
+    """Next free running number N for a <base>-<channel>-N pre-release, scanning
+    the existing releases/*.yaml manifests (the local source of truth)."""
+    best = 0
+    for p in (REPO_ROOT / "releases").glob("*.yaml"):
+        m = PRERELEASE_RE.match(p.stem)
+        if m and m.group(1) == base and m.group(2) == channel:
+            best = max(best, int(m.group(3)))
+    return best + 1
+
+
+def apply_channel_suffix(base_version, channel, n):
+    """stable → base unchanged; preview/rc → <base>-<channel>-<n>.
+    If base_version is already a suffixed pre-release, return it unchanged
+    (guards against double-suffixing when a user types a full version)."""
+    if PRERELEASE_RE.match(base_version):
+        return base_version
+    if channel in ("preview", "rc") and n is not None:
+        return f"{base_version}-{channel}-{n}"
+    return base_version
+
+
 def default_version():
     """Suggest the next release SemVer. The release version is also the chart
     version (lockstep), so start from the highest existing releases/<X.Y.Z>.yaml
@@ -240,12 +271,16 @@ def main():
 
     print("Scaffolding a new release. Empty input accepts the [default].\n")
     print("The release version is also the chart version (both charts, lockstep).")
-    version = ask("Release version", default=default_version())
+    channel = ask("Channel (stable/preview/rc)", "stable")
+    base_version = ask("Release version (base X.Y.Z)", default=default_version())
+    n = next_prerelease_number(base_version, channel) if channel in ("preview", "rc") else None
+    version = apply_channel_suffix(base_version, channel, n)
+    if n is not None:
+        print(f"  → {channel} release {version} (running number {n})")
     manifest_path = REPO_ROOT / "releases" / f"{version}.yaml"
     if manifest_path.exists():
         if ask(f"{manifest_path.name} exists — overwrite? (y/N)", "N").lower() != "y":
             sys.exit("aborted.")
-    channel = ask("Channel (stable/preview/rc)", "stable")
 
     images = {}
     for g in GROUPS:
@@ -259,13 +294,13 @@ def main():
                       f"builds {tags} — they should be one build.")
             label = "/".join(g["images"])
             src = choose_source(label, facts[g["images"][0]], facts[g["images"][0]]["main_tag"])
-            tgt = ask(f"    {label} target", tgt_default)
+            tgt = apply_channel_suffix(ask(f"    {label} target", tgt_default), channel, n)
             for img in g["images"]:
                 images[img] = (src, tgt)
         else:
             for img in g["images"]:
                 src = choose_source(img, facts[img], None)
-                tgt = ask(f"    {img} target", tgt_default)
+                tgt = apply_channel_suffix(ask(f"    {img} target", tgt_default), channel, n)
                 images[img] = (src, tgt)
 
     text = build_manifest(version, channel, images)
