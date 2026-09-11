@@ -2,9 +2,11 @@ name: Promote release
 
 # Assemble one coordinated release from a manifest in releases/. Images are
 # *promoted* (retagged), never rebuilt, so a release is bit-identical to the
-# snapshot build that was tested on main. Charts are pinned to those tags via a
-# PR; the actual chart publish stays with publish-charts.yml (triggered by the
-# chart-*-v* tags pushed after the PR is merged).
+# snapshot build that was tested on main. The charts are already pinned to those
+# tags in the release commit itself (the scaffolder runs hack/pin-charts.py and
+# commits the manifest + pinned charts together), so this workflow only retags
+# the images. The actual chart publish stays with publish-charts.yml (triggered
+# by the chart-*-v* tags pushed once the release commit is on main).
 #
 # Triggered by pushing a `release-<version>` tag (the release scaffolder,
 # releases/new-release.py, offers to create and push it). `workflow_dispatch`
@@ -20,9 +22,8 @@ on:
         required: false
 
 permissions:
-  contents: write        # push the release branch for the values.yaml PR
+  contents: read         # checkout to read the manifest
   packages: write        # retag images in GHCR
-  pull-requests: write   # open the PR
 
 env:
   REG: ghcr.io/credativ/dataspace-components
@@ -99,42 +100,7 @@ jobs:
               fi
             done
 
-  # ── B. Pin the charts to the promoted tags, bump chart versions, open a PR ──
-  update-charts:
-    needs: [setup, promote-images]
-    runs-on: ubuntu-latest
-    env:
-      MANIFEST: releases/${{ needs.setup.outputs.version }}.yaml
-      VERSION: ${{ needs.setup.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-
-      # ruamel.yaml edits the charts in round-trip mode so only the changed
-      # scalars move — comments and formatting stay intact, keeping the PR
-      # reviewable. (mikefarah yq reformats the whole file, so it is not used
-      # here.)
-      - run: pip install "ruamel.yaml>=0.18"
-
-      - name: Pin charts to the manifest's image tags + bump chart versions
-        run: python hack/pin-charts.py "$MANIFEST"
-
-      - name: Open PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          BR="release/${VERSION}"
-          git switch -c "$BR"
-          git config user.name  "release-bot"
-          git config user.email "release-bot@users.noreply.github.com"
-          git commit -am "chore(release): pin charts to release ${VERSION}"
-          git push -u origin "$BR"
-          # No --fill: title/body are explicit, and --fill would try to diff
-          # against origin/main, which the shallow tag checkout doesn't have.
-          gh pr create --base main --head "$BR" \
-            --title "Release ${VERSION}" \
-            --body "Auto-pinned from \`$MANIFEST\`. Merge, then push the chart-*-v* tags to publish the charts."
+  # Note: the charts are NOT pinned here. The release commit (written by
+  # releases/new-release.py) already contains the manifest AND the charts pinned
+  # to its targets, so there is nothing left to patch. Publishing the charts is a
+  # separate step: push the chart-*-v* tags once the release commit is on main.

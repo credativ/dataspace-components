@@ -16,10 +16,13 @@ versions) and every image `target`, so a pre-release is version-wise distinct fr
 the eventual stable release.
 
 The manifest's own `version` is also the chart version (both charts, in
-lockstep); hack/pin-charts.py applies it, so charts are not listed separately.
+lockstep), so charts are not listed separately.
 
-After writing releases/<version>.yaml it can commit the manifest and create the
-`release-<version>` tag whose push triggers the promote-release workflow.
+After writing releases/<version>.yaml the scaffolder pins the charts to the
+manifest (via hack/pin-charts.py) and commits the manifest AND the pinned charts
+in a SINGLE, self-contained commit. Pushing the resulting `release-<version>`
+tag then triggers the promote-release workflow, which only retags the images in
+GHCR (the chart pinning already rode in with the commit).
 
 Requirements: `gh` authenticated with the `read:packages` scope
 (`gh auth refresh -s read:packages`).
@@ -314,29 +317,59 @@ def main():
     offer_release(version, manifest_path)
 
 
+def pin_charts(manifest_path):
+    """Pin the charts to the manifest's targets in the working tree by running
+    hack/pin-charts.py, so the manifest and the chart pins land in one commit.
+    Returns the repo-relative chart files that were touched (to stage)."""
+    rel = str(manifest_path.relative_to(REPO_ROOT))
+    proc = subprocess.run(
+        [sys.executable, "hack/pin-charts.py", rel],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        err = proc.stderr.strip()
+        if "ruamel" in err:
+            sys.exit("error: hack/pin-charts.py needs ruamel.yaml.\n"
+                     '       run: pip install "ruamel.yaml>=0.18"')
+        sys.exit(f"error: hack/pin-charts.py failed:\n{err}")
+    if proc.stdout.strip():
+        print(proc.stdout.rstrip())
+    # Each chart's Chart.yaml (version bump) plus its sibling values.yaml (tags).
+    files = []
+    for chart_yaml in CHARTS.values():
+        files.append(chart_yaml)
+        files.append(str(Path(chart_yaml).parent / "values.yaml"))
+    return files
+
+
 def offer_release(version, manifest_path):
-    """Optionally commit the manifest and create/push a release-<version> tag,
-    which is what triggers the promote-release workflow."""
+    """Optionally pin the charts to the manifest, commit both together, and
+    create/push a release-<version> tag. The pinned charts ride in the SAME
+    commit as the manifest (atomic); pushing the tag then only promotes the
+    images in GHCR."""
     tag = f"release-{version}"
     rel = str(manifest_path.relative_to(REPO_ROOT))
-    print(f"\nPushing the tag {tag} triggers the promote-release workflow, which\n"
-          "retags images in GHCR and opens the chart-pinning PR. (The workflow and\n"
-          "hack/pin-charts.py must already be on the tagged commit.)")
+    print(f"\nThe charts will be pinned to this manifest in the same commit, so it is\n"
+          f"self-contained. Pushing the tag {tag} then triggers promote-release.yml,\n"
+          "which only retags the images in GHCR.")
 
-    if ask(f"Commit {manifest_path.name} and create tag {tag}? (y/N)", "N").lower() != "y":
+    if ask(f"Pin charts, commit {manifest_path.name}, and create tag {tag}? (y/N)", "N").lower() != "y":
         print(f"Skipped. To release later:\n"
-              f"  git add {rel} && git commit -m 'release {version}'\n"
+              f"  python hack/pin-charts.py {rel}\n"
+              f"  git add {rel} charts/ && git commit -m 'chore(release): add manifest and pin charts for {version}'\n"
               f"  git tag {tag} && git push origin HEAD {tag}")
         return
 
     if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False).returncode == 0:
         sys.exit(f"error: tag {tag} already exists — bump the version or delete the tag.")
 
-    git("add", "--", rel)
-    git("commit", "-m", f"chore(release): add manifest for {version}", "--", rel)
+    chart_files = pin_charts(manifest_path)
+    git("add", "--", rel, *chart_files)
+    git("commit", "-m", f"chore(release): add manifest and pin charts for {version}",
+        "--", rel, *chart_files)
     git("tag", tag)
     branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-    print(f"Created commit + tag {tag} on {branch}.")
+    print(f"Created commit (manifest + pinned charts) + tag {tag} on {branch}.")
 
     if ask("Push now to start the release? (y/N)", "N").lower() != "y":
         print(f"Not pushed. When ready:\n  git push origin {branch} {tag}")
@@ -344,7 +377,7 @@ def offer_release(version, manifest_path):
 
     git("push", "origin", branch)
     git("push", "origin", tag)
-    print(f"Pushed {branch} + {tag}. promote-release.yml will run for {tag}.")
+    print(f"Pushed {branch} + {tag}. promote-release.yml will promote the images for {tag}.")
 
 
 if __name__ == "__main__":

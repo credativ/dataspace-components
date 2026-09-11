@@ -20,20 +20,21 @@ A release **promotes** an already-built, already-tested snapshot build to a rele
 version — it never rebuilds. Steps:
 
 ```bash
-# 1. Scaffold the release manifest. Reads the built images from GHCR, proposes
-#    source/target versions, writes releases/<version>.yaml, and offers to commit
-#    it and create + push the release-<version> tag.
+# 1. Scaffold the release. Reads the built images from GHCR, proposes
+#    source/target versions, writes releases/<version>.yaml, pins the charts to it
+#    (hack/pin-charts.py), and commits the manifest + pinned charts together, then
+#    offers to create + push the release-<version> tag.
 #    Requires gh with the read:packages scope: gh auth refresh -s read:packages
 releases/new-release.py                 # interactive
 releases/new-release.py --show          # just print detected builds + suggestions
 
-# 2. Push the release-<version> tag (the scaffolder can do this for you). This runs
-#    the "Promote release" workflow: it retags the source snapshot images to the
-#    release version in GHCR and opens a PR pinning the charts.
-git push origin release-<version>       # if not already pushed by the scaffolder
+# 2. Get the release commit (manifest + pinned charts) onto main the usual way —
+#    open a PR for the scaffolder's branch, review the diff, merge.
 
-# 3. Review and merge the auto-opened "Release <version>" PR (pins values.yaml image
-#    tags and sets both charts' Chart.yaml version to <version>).
+# 3. Push the release-<version> tag (the scaffolder can do this for you). This runs
+#    the "Promote release" workflow: it only retags the source snapshot images to
+#    the release version in GHCR (the charts are already pinned in the commit).
+git push origin release-<version>       # if not already pushed by the scaffolder
 
 # 4. Publish the charts: push the chart tags (publish-charts.yml packages + pushes).
 git tag chart-connector-v<version>
@@ -59,7 +60,7 @@ git push origin --tags
 |---|---|---|---|
 | **CI** (`ci-*.yml`, `secret-scan.yml`) | push / PR to `main` (path-filtered) | Lint, build, test, secret scan | No |
 | **Snapshot** (`snapshot-*.yml`) | push to `main` (path-filtered) | Intermediate builds off the tip of `main` | Yes — snapshot-tagged |
-| **Promote** (`promote-release.yml`) | push of a `release-*` git tag | Retag a snapshot build to a release version | Yes — retag, no rebuild |
+| **Promote** (`promote-release.yml`) | push of a `release-*` git tag | Retag a snapshot build to a release version (charts already pinned in the commit) | Yes — retag, no rebuild |
 | **Publish charts** (`publish-charts.yml`) | push of a `chart-*-v*` git tag | Package + push the OCI charts | Yes — SemVer chart |
 
 ```mermaid
@@ -67,11 +68,11 @@ flowchart TD
     Change["Source change on main"] --> Snap["snapshot-*.yml<br/>build + push (amd64/arm64)"]
     Snap -->|"tag: &lt;timestamp&gt;-&lt;branch&gt;-&lt;sha&gt; + main"| Reg[("ghcr.io/credativ/<br/>dataspace-components")]
 
-    Manifest["releases/&lt;version&gt;.yaml<br/>(source snapshot → target SemVer)"]
-    Manifest -->|"push release-&lt;version&gt; tag"| Promote["promote-release.yml"]
+    Commit["release commit<br/>releases/&lt;version&gt;.yaml + pinned charts<br/>(new-release.py)"]
+    Commit -->|"merge to main"| Main[("main")]
+    Commit -->|"push release-&lt;version&gt; tag"| Promote["promote-release.yml"]
     Promote -->|"retag source → X.Y.Z (+ latest if stable)"| Reg
-    Promote --> PR["PR: pin values.yaml + Chart.yaml version"]
-    PR -->|"merge, push chart-*-v&lt;version&gt;"| PubCharts["publish-charts.yml"]
+    Main -->|"push chart-*-v&lt;version&gt;"| PubCharts["publish-charts.yml"]
     PubCharts -->|"helm push charts/*:X.Y.Z"| Reg
 ```
 
@@ -119,12 +120,15 @@ the latest commit on `main` (the charts' `values.yaml` default the image tags to
 
 ## Releases: promotion, not rebuild
 
-A release does **not** rebuild anything. The `promote-release.yml` workflow reads a
-release manifest (`releases/<version>.yaml`) and, for each image, **retags** the existing
-snapshot build (`source`) to its release version (`target`) in GHCR — the released image
-is bit-identical to the snapshot that was tested. It then opens a PR that pins the charts'
-`values.yaml` image tags to those targets and sets both charts' `Chart.yaml` `version:` to
-the release version.
+A release does **not** rebuild anything. The charts are pinned to the manifest's
+targets **in the release commit itself** — `releases/new-release.py` runs
+`hack/pin-charts.py` and commits the manifest together with the charts'
+`values.yaml` image tags and both charts' `Chart.yaml` `version:` set to the
+release version. When the `release-<version>` tag is pushed, the
+`promote-release.yml` workflow reads that manifest and, for each image, **retags**
+the existing snapshot build (`source`) to its release version (`target`) in GHCR —
+the released image is bit-identical to the snapshot that was tested. The workflow
+does not touch the charts; that already happened in the commit.
 
 Guarantees enforced by the workflow:
 
@@ -139,14 +143,14 @@ suffix (N counts up per base version, sourced from the existing
 `releases/<base>-<channel>-*.yaml` manifests) on both the `version` and every image
 `target`, so a pre-release is version-wise distinct from the eventual stable release
 (e.g. `0.2.0-preview-1` → `0.2.0-preview-2` → … → `0.2.0`). The suffix rides through
-untouched: `crane` retags to it, `hack/pin-charts.py` pins the charts to it, and
+untouched: `hack/pin-charts.py` pins the charts to it, `crane` retags to it, and
 `publish-charts.yml` validates it (a `-preview-N` suffix contains no `-v`, so
 `chart-connector-v0.2.0-preview-1` still parses correctly).
 
 The manifest format and the full procedure live in
 [`../releases/README.md`](../releases/README.md).
 
-Charts are published in a second step: after the pin PR is merged, pushing
+Charts are published in a second step: once the release commit is on `main`, pushing
 `chart-connector-v<version>` / `chart-dataspace-core-v<version>` runs `publish-charts.yml`,
 which validates the tag version against `Chart.yaml`, runs `helm dependency build`
 (honouring the committed `Chart.lock`), and `helm push`es the OCI chart.
