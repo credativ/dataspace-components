@@ -23,13 +23,13 @@ EDC Connector (JVM)
 
 ## Configuration
 
-### Environment Variables (Dockerfile)
+### Environment Variables
 
-| Variable | Value | Description |
-|---|---|---|
-| `OTEL_AGENT_ARGS` | `-javaagent:/app/opentelemetry-javaagent.jar` | Loads the OTEL agent. Kept as a separate variable so that `JVM_ARGS_EXTRA` in the Helm chart cannot override it. |
-| `OTEL_LOGS_EXPORTER` | `none` | Jaeger does not implement a log receiver. Disabling log export prevents `UNIMPLEMENTED` errors. |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | Jaeger port 4317 expects gRPC. Without this setting the agent sends OTLP/HTTP and receives an `unexpected end of stream` error. |
+| Variable | Value | Set in | Description |
+|---|---|---|---|
+| `OTEL_AGENT_ARGS` | `-javaagent:/app/opentelemetry-javaagent.jar` | `connector/Dockerfile` | Loads the OTEL agent. Kept as a separate variable so that `JVM_ARGS_EXTRA` in the Helm chart cannot override it. |
+| `OTEL_LOGS_EXPORTER` | `none` | Helm deployment templates | Jaeger does not implement a log receiver. Disabling log export prevents `UNIMPLEMENTED` errors. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | Helm deployment templates | Jaeger port 4317 expects gRPC. Without this setting the agent sends OTLP/HTTP and receives an `unexpected end of stream` error. |
 
 ### Helm Chart (`values.yaml`)
 

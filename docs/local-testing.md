@@ -91,7 +91,7 @@ cleanly. It does **not** run the dashboard's own tests (it has none — see
 
 ### `make images`
 
-Builds the 6 Docker images that are ever actually published or deployed by
+Builds the 7 Docker images that are ever actually published or deployed by
 this repo, tagged `<repo>:$(IMAGE_TAG)` (default `local`), single-arch (no
 `buildx`/`--platform` — that's only needed for the real multi-arch `ghcr.io`
 release pipeline):
@@ -106,10 +106,10 @@ release pipeline):
 | `issuer-seeder` | — (self-contained) | `seeders/issuer-seeder/Dockerfile` |
 | `participant-seeder` | — (self-contained) | `seeders/participant-seeder/Dockerfile` |
 
-`dashboard` and the two seeders run their own `npm ci`/`pip install` *inside*
-their Dockerfile, so `docker build` alone is already a clean, host-decoupled
-build for them. The three Java images copy a prebuilt jar, so they trigger
-`make build` first.
+The two dashboards and the two seeders run their own `npm ci`/`pip install`
+*inside* their Dockerfile, so `docker build` alone is already a clean,
+host-decoupled build for them. The three Java images copy a prebuilt jar, so
+they trigger `make build` first.
 
 Deliberately excluded, on purpose, not by oversight: `registrationservice`
 (has a Dockerfile but isn't in any publish workflow or deployed by any
@@ -163,7 +163,7 @@ just built, verifying "Layer 2: In-Cluster Health Checks" from
 manual copy-paste commands against a pre-existing cluster:
 
 1. `kind create cluster --name $(KIND_CLUSTER)` (default `dataspace-components`) — skipped if a cluster of that name already exists. Explicitly named, never the bare default `kind` cluster, so it can't clobber an unrelated kind cluster already on the machine.
-2. `kind load docker-image` all 6 images into it (no registry pull needed — matches `pullPolicy: IfNotPresent`).
+2. `kind load docker-image` all 7 images into it (no registry pull needed — matches `pullPolicy: IfNotPresent`).
 3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources). No MongoDB operator is needed: the dashboard (`edcDashboard`) shares the connector's CNPG cluster via a declaratively-provisioned `Database`/`DatabaseRole`. Vault is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
 4. `helm upgrade --install dataspace-core charts/dataspace-core` with the chart's own documented dev values file (`values/values.example.core.yaml`), a small `values/values.e2e.yaml` overlay with minimal seed definitions, and local image tags.
 5. Installs the **official BaSyx Go** chart (`basyx/basyx` from `https://eclipse-basyx.github.io/charts/`) as a separate `basyx` release, using the lean `hack/basyx-values.e2e.yaml` overlay (only the unsecured Go AAS Environment — which bundles the AAS/Submodel/CD APIs — plus a single-instance CNPG database; Keycloak/web-UI/registries off), then seeds demo AAS content (`hack/basyx/demo/*.json`). This gives the dashboard's asset picker a real BaSyx server to browse. Prerequisites installed here: **cert-manager** (the Go chart always renders a cert-manager Issuer) and the shared cnpg operator; the Go AAS Environment image is pre-loaded into kind (`make basyx-image-load`).
@@ -216,12 +216,6 @@ own port via `--set`:
   `issuerSeeder.ingress.enabled=false`) — otherwise Kubernetes rejects them,
   since a `host: name:port` value isn't a valid Ingress hostname.
 
-This uncovered two real, pre-existing bugs in both seeder scripts (fixed
-independently of `make e2e`): `PARTICIPANT_DOMAIN`/`ISSUER_DOMAIN` already
-arrive from the chart with a scheme prefix (`https://...`), but both scripts
-unconditionally re-prepended `https://`, producing a malformed
-`https://https://...` URL whenever real seed definitions were used via Helm.
-
 **What it tests:** that the chart and the freshly-built image actually agree
 with each other and reconcile into healthy pods — wrong env var names, a
 missing required Secret key, a broken liveness endpoint, or an image that
@@ -242,18 +236,12 @@ dataspace business flow (see the scope boundary above) — only that
   covers every `--wait`/`helm test` call; a cold kind cluster doing CNPG
   bootstrap plus Vault's self-init loop for the first time can need more —
   override with `make e2e HELM_TIMEOUT=10m`.
-- **Resource note, observed in practice:** a `kind` control-plane node is a
-  full systemd + kubelet + containerd + etcd stack. On a memory-constrained
-  Docker Desktop/Lima VM (this was hit at 6 GB total RAM with two other kind
-  clusters already running), a third cluster can fail to boot in time with
-  `could not find a log line that matches "...Multi-User System..."` — a
-  resource-starvation symptom, not a bug in this target. Free RAM (e.g.
-  `docker stop` other kind clusters' control-plane containers, not delete —
-  they resume fine afterwards) or raise the VM's memory allocation if this
-  happens.
-- The dashboard adds no extra database pods: it uses the connector's existing
-  shared CNPG cluster (one more logical database on the same instance), so there
-  is nothing to size down for the single-node `kind` cluster.
+- **Resource note:** each `kind` node is a full systemd + kubelet +
+  containerd + etcd stack. On a memory-constrained Docker/Lima VM, an
+  additional cluster can fail to boot with a
+  `could not find a log line that matches "...Multi-User System..."` error —
+  a resource-starvation symptom, not a bug in this target. Free RAM or raise
+  the VM's memory allocation if this happens.
 
 ### `make e2e-vc`
 
@@ -294,38 +282,6 @@ meaningfully more invasive/fragile than anything else in this file. Assumes a
    until a `MembershipCredential` actually appears, using the participant
    seeder's own `PARTICIPANT_KEY` Secret. Exits non-zero with the last
    response body on timeout.
-
-**Verified end-to-end**, including two real, pre-existing bugs this test
-uncovered (both fixed — not just theoretical risks):
-
-- **`--set-file` backslash-escaping bug (Makefile).** The chart's
-  `customCaCertificates` map needs a flat key containing a literal dot
-  (`e2e-ca.pem`), which Helm's own value parser supports via `\.`. But
-  writing `customCaCertificates.e2e-ca\.pem` directly in a Makefile recipe
-  line lets the **shell** consume that single backslash before Helm ever
-  sees the argument — Helm then received an unescaped dot and built a
-  *nested* map (`customCaCertificates.e2e-ca.pem` → `{e2e-ca: {pem: ...}}`)
-  instead of a flat key. The rendered Secret ended up containing the literal
-  string `map[pem:-----BEGIN CERTIFICATE-----...]` (Go's default map
-  stringification) instead of the actual PEM text, so
-  `keytool-generator.sh` (which only looks for `*.pem`/`*.crt` *files*)
-  never imported it — the truststore silently kept only the JRE defaults.
-  Symptom: `WebDidResolver` failed `did:web` resolution with `PKIX path
-  building failed: unable to find valid certification path to requested
-  target`, even though the CA-injection plumbing looked correct end-to-end
-  in the chart templates. Fix: write `\\.` (not `\.`) in the Makefile so the
-  shell reduces it to a literal `\.` that Helm's parser then sees and
-  correctly escapes.
-- **Missing `mappings` in the e2e credential definition.** The `membership`
-  `AttestationSource` (`MembershipAttestationSourceFactory`/`MembershipAttestationSource.java`)
-  returns `{"holderIdentifier": "<holder DID>"}`, but a credential definition
-  with `mappings: []` gives the Issuer Service no field to project into
-  `credentialSubject`, so issuance fails after its retry budget with
-  `Missing credentialSubject in claims` (`IssuanceProcessManagerImpl`). This was
-  never visible before the CA fix above, since DID resolution always failed
-  first. `charts/dataspace-core/values/values.e2e.yaml` therefore maps
-  `holderIdentifier` → `credentialSubject.holderIdentifier`, matching
-  `seeders/issuer-seeder/definitions/credentials/membership-credential-def.json`.
 
 **What it tests, and what it still doesn't:** a real, signed
 `VC1_0_JWT` `MembershipCredential` appears for the seeded participant, issued
@@ -404,28 +360,6 @@ recursive `$(MAKE)` call as core/participant-a, for the same
    (`GET /v3/edrs/{id}/dataaddress`), and fetches the actual data through
    it, asserting the content matches.
 
-**Verified end-to-end**, including three more undocumented-anywhere quirks
-this test uncovered (all fixed in the Makefile, not just worked around):
-
-- **Offer `@id` is not a plain string.** The catalog's `odrl:hasPolicy`
-  offers have `@id` values shaped
-  `base64(contractDefinitionId):base64(assetId):base64(uuid)` — matching a
-  contract definition by prefix requires decoding the first segment
-  (`split(":")[0] | @base64d` in `jq`), not a plain `startswith()`.
-- **A catalog offer can't be resubmitted as-is.** `ContractRequestValidator`
-  requires `assigner` (the provider's DID) and `target` (the asset id) on
-  the policy object, and the offer's own `odrl:`-prefixed fields need a
-  `"@context": "http://www.w3.org/ns/odrl.jsonld"` *on the policy object
-  itself* — without it, JSON-LD expansion fails before EDC's own exception
-  mapper ever runs, and the connector's Jetty returns a bare, completely
-  unlogged HTML `400 Bad Request` (no exception, no log line at any level –
-  confirmed by tailing the connector pod's logs live while reproducing it).
-  Both are added back onto the extracted offer before submitting.
-- **The Public Data API's token header has no `Bearer ` prefix,** unlike
-  every other API in this stack (DSP, Management) — sending
-  `Authorization: Bearer <token>` instead of `Authorization: <token>` to
-  the EDR endpoint fails with `{"errors":["Failed to decode token"]}`.
-
 **What it tests, and what it still doesn't:** a real, policy-gated DSP
 negotiation and `HttpData-PULL` transfer between two independently-identified
 connectors, including a genuine rejection path (not just catalog filtering).
@@ -470,7 +404,7 @@ Pass as `make TARGET VAR=value`:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `IMAGE_TAG` | `local` | Tag used for all 6 locally-built images |
+| `IMAGE_TAG` | `local` | Tag used for all 7 locally-built images |
 | `KIND_CLUSTER` | `dataspace-components` | Name of the kind cluster `make e2e`/`e2e-vc`/`e2e-vc-transfer` create/use |
 | `CORE_NAMESPACE` | `dataspace-core` | Namespace `dataspace-core` is installed into |
 | `EDC_NAMESPACE` | `participant-a` | Namespace the `connector` chart (participant-a) is installed into |

@@ -1,12 +1,12 @@
 # Issuer Initialization Tool
 
-A zero-dependency Python script to autonomously initialize and manage a Dataspace Issuer infrastructure. This tool handles the creation and synchronization of the issuer identity, attestation definitions, credential definitions, and participant (holder) records.
+A Python script to autonomously initialize and manage a Dataspace Issuer infrastructure. This tool handles the creation and synchronization of the issuer identity, attestation definitions, credential definitions, and participant (holder) records.
 
 ## Features
 
 - **Idempotency**: Safely run the script multiple times. It checks for existing resources before attempting creation.
 - **Synchronization**: Detects differences between local JSON definitions and the server state, with the ability to update or replace them.
-- **Zero-Dependency**: Uses only Python standard libraries (`urllib`, `json`, `base64`). No `pip` or `requests` required.
+- **Minimal dependencies**: Uses Python standard libraries (`urllib`, `json`, `base64`) plus `PyYAML` (see `requirements.txt`). Install with `pip install -r requirements.txt`.
 - **Interactive Setup**: Easy configuration of environment variables via CLI.
 - **Validation Mode**: Verify the existence of all required resources without making changes.
 

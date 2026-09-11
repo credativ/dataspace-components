@@ -29,7 +29,7 @@ issuerSeeder:
     enabled: true
 ```
 
-The seeder image tag defaults to the chart's `appVersion`. Override with `issuerSeeder.image.tag` if needed.
+The seeder image tag is pinned explicitly in `values.yaml` (`issuerSeeder.image.tag`, a release or snapshot tag). Only if that value is emptied does the template fall back to the chart's `appVersion`. Override `issuerSeeder.image.tag` to use a different image.
 
 ### Credentials injected into the Job
 

@@ -2,7 +2,7 @@
 
 Helm chart for the central dataspace services in an EDC-based dataspace.
 
-**Version:** 0.1.0 | **EDC version:** 0.14.1  
+**Chart version:** see [`Chart.yaml`](Chart.yaml) | **EDC version:** 0.14.1  
 **Installed:** once per dataspace
 
 ## Overview
@@ -45,12 +45,15 @@ helm upgrade --install dataspace-core . \
 
 ## Required Values
 
-The chart fails fast if any of these are missing:
+The chart fails fast (via a Helm `fail`) only on this value:
 
 | Value | Description | How to generate |
 |-------|-------------|-----------------|
 | `issuerservice.superuserKey` | Admin credentials in `base64(user).base64(password)` format | `printf '%s.%s' "$(echo -n 'user' \| base64)" "$(echo -n 'password' \| base64)"` |
-| `ingress.hostname` | Public hostname; determines the issuer DID (`did:web:<hostname>:<didSubpath>`) | — |
+
+You should also set `ingress.hostname` for any real deployment — it determines the issuer DID
+(`did:web:<hostname>:<didSubpath>`). It is **not** fail-fast: it defaults to the placeholder
+`connector.example.com`.
 
 ## Key Values Reference
 
@@ -153,21 +156,18 @@ The Issuer Service is instrumented with the OpenTelemetry Java Agent. Traces are
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `opentelemetry.enabled` | `true` | Enable OTEL instrumentation |
-| `opentelemetry.otlpEndpoint` | `http://jaeger-collector.monitoring.svc.cluster.local:4317` | OTLP/gRPC endpoint for trace export |
+| `opentelemetry.enabled` | `false` | Enable OTEL instrumentation |
+| `opentelemetry.otlpEndpoint` | `""` | OTLP/gRPC endpoint for trace export (only used when `jaeger.enabled=false`) |
 | `opentelemetry.metricsPort` | `9464` | Port for Prometheus metrics scraping |
 | `opentelemetry.serviceName` | `issuer-service` | OTEL service name |
-| `opentelemetry.serviceMonitor.enabled` | `true` | Create a Prometheus Operator `ServiceMonitor` |
-| `jaeger.enabled` | `true` | Deploy Jaeger all-in-one as a subchart |
+| `opentelemetry.serviceMonitor.enabled` | `false` | Create a Prometheus Operator `ServiceMonitor` |
+| `jaeger.enabled` | `false` | Deploy Jaeger all-in-one as a subchart |
 
-> **Important:** The default `otlpEndpoint` points to a `monitoring` namespace that may not exist in your cluster. When `jaeger.enabled: true` (the default), Jaeger is deployed in the same namespace as the chart and the endpoint must be set to match:
+> **Important:** Tracing is disabled by default (`opentelemetry.enabled: false`). To enable it, set
+> `opentelemetry.enabled: true` and choose a trace backend:
 >
-> ```yaml
-> opentelemetry:
->   otlpEndpoint: "http://<release>-jaeger-collector.<namespace>.svc.cluster.local:4317"
-> ```
->
-> Alternatively, disable Jaeger and point to an existing collector, or disable OTEL entirely with `opentelemetry.enabled: false`.
+> - Set `jaeger.enabled: true` to deploy Jaeger in the same namespace (endpoint auto-derived from the release name), or
+> - Set `opentelemetry.otlpEndpoint` to point to an existing OTLP collector.
 
 ### Exposed Services
 
@@ -201,6 +201,7 @@ ingress:
     cert-manager.io/cluster-issuer: "letsencrypt"
 
 opentelemetry:
+  enabled: true  # off by default; must be set to export traces
   otlpEndpoint: "http://dataspace-core-jaeger-collector.aas-dataspace-core.svc.cluster.local:4317"
   serviceMonitor:
     enabled: false  # set true if Prometheus Operator is installed

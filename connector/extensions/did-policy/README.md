@@ -74,7 +74,7 @@ Policy evaluation:
 }
 ```
 
-See [docs/edc-policies.md](../../../../docs/edc-policies.md) for full examples including ContractDefinition combinations.
+See [docs/edc-policies.md](../../../docs/edc-policies.md) for full examples including ContractDefinition combinations.
 
 ## Components
 

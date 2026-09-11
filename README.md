@@ -35,19 +35,19 @@ graph TB
     end
 
     subgraph DataspaceCore["Dataspace Core (once per dataspace)"]
-        ISS["Issuer Service<br/>(:9876)"]
-        RS["Registration Service"]
+        ISS["Issuer Service<br/>(:10010–10016)"]
+        ISD["Issuer Dashboard<br/>(:8080)"]
     end
 
     subgraph Provider["Provider Connector (Java · :19191–19194)"]
         PC["Connector"]
-        IHP["Identity Hub<br/>(:19292–19295)"]
+        IHP["Identity Hub<br/>(:7080–7084)"]
         PC --- IHP
     end
 
     subgraph Consumer["Consumer Connector (Java · :29191–29194)"]
         CC["Connector"]
-        IHC["Identity Hub<br/>(:29292–29295)"]
+        IHC["Identity Hub<br/>(:7080–7084)"]
         CC --- IHC
     end
 
@@ -75,10 +75,10 @@ graph TB
     PRS -->|"seed assets/policies/contracts"| PC
 ```
 
-The project consists of four core areas:
+The project consists of these core areas:
 
 - **Connector** — Java-based dataspace connector (provider & consumer) with Identity Hub and Issuer Service
-- **Dashboard** — TypeScript dashboard (React SPA + Fastify backend, PostgreSQL) for managing assets, policies, contracts, and transfers
+- **Dashboards** — TypeScript dashboards (React SPA + Fastify backend, PostgreSQL): the EDC Dashboard for managing assets, policies, contracts, and transfers, and the Issuer Dashboard for managing issued credentials
 - **Seeders** — Python tools to bootstrap issuer, participant, and provider configuration
 - **BaSyx** (optional, external installation) — AAS infrastructure including AAS Environment, Registry, Discovery Service, and Keycloak for OAuth2/RBAC
 
@@ -89,11 +89,13 @@ The project consists of four core areas:
 | Directory | Description |
 |---|---|
 | [`connector/`](connector/) | Java-based EDC connector (provider + consumer, Identity Hub, Issuer Service) |
-| [`edc-dashboard/`](edc-dashboard/) | TypeScript dashboard (React SPA + Fastify backend, PostgreSQL) |
+| [`edc-dashboard/`](edc-dashboard/) | TypeScript EDC Dashboard (React SPA + Fastify backend, PostgreSQL) |
+| [`issuer-dashboard/`](issuer-dashboard/) | TypeScript Issuer Dashboard (React SPA + Fastify backend, PostgreSQL) |
 | [`seeders/`](seeders/) | Seeder tools (issuer, participant, provider) |
 | [`charts/`](charts/) | Kubernetes Helm charts for deployment |
+| [`releases/`](releases/) | Manifest-based release definitions (see [`releases/README.md`](releases/README.md)) |
 | [`docs/`](docs/) | Architecture, quick-start, and policy documentation |
-| [`hack/`](hack/) | Ad-hoc scripts for local testing |
+| [`hack/`](hack/) | Scripts for local testing and release tooling (e.g. `pin-charts.py`) |
 
 ---
 
@@ -113,7 +115,8 @@ Each area has its own README with build, configuration, and usage details:
 | Component | What it is | Details |
 |---|---|---|
 | **Connector** | Java/EDC runtimes (provider + consumer connector, Identity Hub, Issuer Service) and shared extensions. Includes local build & run instructions. | [`connector/README.md`](connector/README.md) |
-| **Dashboard** | TypeScript web UI (React SPA + Fastify, PostgreSQL) for managing assets, policies, contracts, catalog, negotiations, and transfers. Includes the environment-variable reference. | [`edc-dashboard/README.md`](edc-dashboard/README.md) |
+| **EDC Dashboard** | TypeScript web UI (React SPA + Fastify, PostgreSQL) for managing assets, policies, contracts, catalog, negotiations, and transfers. Includes the environment-variable reference. | [`edc-dashboard/README.md`](edc-dashboard/README.md) |
+| **Issuer Dashboard** | TypeScript web UI (React SPA + Fastify, PostgreSQL) for managing issued credentials, deployed with the Dataspace Core. | [`issuer-dashboard/README.md`](issuer-dashboard/README.md) |
 | **Seeders** | Python tools that bootstrap the issuer, participants, and provider assets/policies. | [`seeders/`](seeders/), [`docs/auto-seeding.md`](docs/auto-seeding.md) |
 | **Charts** | Kubernetes Helm charts for deploying the components above. | [`charts/README.md`](charts/README.md) |
 

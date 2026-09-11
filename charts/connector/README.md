@@ -2,7 +2,7 @@
 
 Helm chart for deploying an EDC Connector with Identity Hub per dataspace participant.
 
-**Version:** 0.1.0 | **EDC version:** 0.14.1  
+**Chart version:** see [`Chart.yaml`](Chart.yaml) | **EDC version:** 0.14.1  
 **Installed:** once per participant
 
 ## Overview
@@ -43,21 +43,26 @@ helm upgrade --install edc . \
   -f values/values.<participant>.yaml
 ```
 
-## Required Values
+## Values to Set
+
+The chart does not fail-fast on missing values — every value has a default or is derived. For a
+real deployment you should still set the values below: the hostnames and secrets have insecure
+placeholder defaults, while the identity values are derived automatically from
+`identityHub.ingress.hostname`/`subpath` when left empty (see comments in `values.yaml`).
 
 ### EDC Connector
 
 | Value | Description |
 |-------|-------------|
-| `edc.participent_id` | DID of this participant, e.g. `did:web:example.com:participant` |
-| `edc.x_api_key` | API key for the EDC management endpoint |
-| `edc.oauth2Token` | OAuth2 client secret for STS authentication |
-| `edc.issuerID` | DID of the trusted issuer (from `dataspace-core`) |
-| `edc.stsTokenURL` | STS token endpoint URL, e.g. `https://core.example.com/api/sts/token` |
-| `edc.oauthClientID` | OAuth2 client ID (typically the participant DID) |
-| `edc.oauthClientSecretAlias` | Alias of the OAuth2 client secret in Vault |
+| `edc.x_api_key` | API key for the EDC management endpoint (default `changeit` — override) |
+| `edc.oauth2Token` | OAuth2 client secret for STS authentication (default `changeit` — override) |
 | `edc.trustedIssuers` | Comma-separated list of trusted issuer DIDs |
 | `ingress.hostname` | Public hostname for the EDC Connector |
+| `edc.participent_id` | DID of this participant. Derived from `identityHub.ingress.hostname` if empty |
+| `edc.issuerID` | DID of the trusted issuer. Derived from `participent_id` if empty |
+| `edc.stsTokenURL` | STS token endpoint URL. Derived from the Identity Hub hostname if empty |
+| `edc.oauthClientID` | OAuth2 client ID. Derived from `participent_id` if empty |
+| `edc.oauthClientSecretAlias` | Vault alias of the OAuth2 client secret. Derived from `participent_id` if empty |
 
 ### Identity Hub
 
@@ -72,14 +77,14 @@ helm upgrade --install edc . \
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `edc.participent_id` | `did:web:change.me` | **Required.** Participant DID |
-| `edc.x_api_key` | `changeit` | **Required.** Management API key |
-| `edc.oauth2Token` | `changeit` | **Required.** OAuth2 client secret |
-| `edc.issuerID` | `did:web:example.com:participant` | **Required.** Trusted issuer DID |
-| `edc.stsTokenURL` | — | **Required.** STS token URL |
-| `edc.oauthClientID` | — | **Required.** OAuth2 client ID |
-| `edc.oauthClientSecretAlias` | — | **Required.** Vault alias for OAuth2 secret |
-| `edc.trustedIssuers` | `did:web:issuer:path` | **Required.** Trusted issuer list |
+| `edc.participent_id` | `""` | Participant DID. Derived from `identityHub.ingress.hostname` if empty |
+| `edc.x_api_key` | `changeit` | Management API key. Override for production |
+| `edc.oauth2Token` | `changeit` | OAuth2 client secret. Override for production |
+| `edc.issuerID` | `""` | Trusted issuer DID. Derived from `participent_id` if empty |
+| `edc.stsTokenURL` | `""` | STS token URL. Derived from the Identity Hub hostname if empty |
+| `edc.oauthClientID` | `""` | OAuth2 client ID. Derived from `participent_id` if empty |
+| `edc.oauthClientSecretAlias` | `""` | Vault alias for OAuth2 secret. Derived from `participent_id` if empty |
+| `edc.trustedIssuers` | `did:web:issuer:path` | Comma-separated trusted issuer list |
 | `edc.customCaCertificates` | `{}` | Additional CA certificates (filename → PEM) |
 | `edc.clientCertificate.data` | `""` | PKCS12 client cert for mTLS outbound (base64) |
 | `edc.additionalJvmArgs` | `""` | Extra JVM flags, e.g. `-Dtrust_all_cert=true` |
@@ -167,20 +172,19 @@ Both the EDC Connector and the Identity Hub are instrumented with the OpenTeleme
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `opentelemetry.enabled` | `true` | Enable OTEL instrumentation for both EDC Connector and Identity Hub |
-| `opentelemetry.jaegerEndpoint` | `http://jaeger-collector.monitoring.svc.cluster.local:4317` | OTLP/gRPC endpoint for trace export |
+| `opentelemetry.enabled` | `false` | Enable OTEL instrumentation for both EDC Connector and Identity Hub |
+| `opentelemetry.jaegerEndpoint` | `""` | OTLP/gRPC endpoint for trace export (only used when `jaeger.enabled=false`) |
 | `opentelemetry.metricsPort` | `9464` | Port for Prometheus metrics scraping |
 | `opentelemetry.serviceName` | `edc-connector` | OTEL service name for the EDC Connector |
 | `opentelemetry.identityHub.serviceName` | `identity-hub` | OTEL service name for the Identity Hub |
-| `opentelemetry.serviceMonitor.enabled` | `true` | Create a Prometheus Operator `ServiceMonitor` |
+| `opentelemetry.serviceMonitor.enabled` | `false` | Create a Prometheus Operator `ServiceMonitor` |
 | `jaeger.enabled` | `false` | Deploy Jaeger all-in-one as a subchart in the same namespace |
 
 When `jaeger.enabled: true`, the OTLP endpoint is automatically derived from the release name — no manual `opentelemetry.jaegerEndpoint` override needed.
 
-> **Important:** The default `jaegerEndpoint` points to a `monitoring` namespace that may not exist in your cluster. Either:
-> - Set `jaeger.enabled: true` to deploy Jaeger in the same namespace (endpoint auto-derived)
-> - Set `opentelemetry.jaegerEndpoint` to point to an existing Jaeger collector
-> - Set `opentelemetry.enabled: false` to disable tracing entirely
+> **Important:** Tracing is disabled by default (`opentelemetry.enabled: false`). To enable it, either:
+> - Set `opentelemetry.enabled: true` **and** `jaeger.enabled: true` to deploy Jaeger in the same namespace (endpoint auto-derived)
+> - Set `opentelemetry.enabled: true` **and** `opentelemetry.jaegerEndpoint` to point to an existing OTLP collector
 
 ### EDC Dashboard (optional)
 

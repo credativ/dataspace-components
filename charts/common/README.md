@@ -3,7 +3,7 @@
 A Helm library chart providing shared templates for use by the other charts in this repository.
 
 **Chart type:** Library (cannot be deployed directly)  
-**Version:** 0.1.0
+**Chart version:** see [`Chart.yaml`](Chart.yaml)
 
 ## Overview
 

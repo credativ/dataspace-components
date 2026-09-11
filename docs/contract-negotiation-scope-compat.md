@@ -31,8 +31,11 @@ Older Tractus-X EDC versions use the namespace prefix `org.eclipse.tractusx.vc.t
 dates from before the Identity Hub was donated to the Eclipse EDC project. Our Identity Hub
 (eclipse-edc 0.14.1) only accepts `org.eclipse.edc.vc.type` and rejects the old prefix with 403.
 
-Our own connector behaves correctly: the outbound STS token request already uses
-`org.eclipse.edc.vc.type:MembershipCredential:read` (confirmed in the EDC trace, HTTP 200).
+Note that our own connector also emits the old `org.eclipse.tractusx.vc.type` prefix: the DCP
+scope mapping and scope extractors (`DcpPatchExtension`, `DataAccessCredentialScopeExtractor`,
+`HolderIdentifierScopeExtractor`) all build scope strings with the `org.eclipse.tractusx.vc.type`
+namespace. The compatibility shim below is therefore required not only for external Tractus-X
+consumers but also for our own connector's presentation queries against our Identity Hub.
 
 ### Affected flow
 
@@ -144,7 +147,9 @@ extensions/contract-negotiation-scope-compat/
 
 ## Limitations
 
-This extension is a compatibility shim for Tractus-X connectors that have not yet migrated to
-the `org.eclipse.edc.vc.type` namespace. It should be removed once all relevant connector
-deployments (e.g. Cofinity-X beta) have been updated to a Tractus-X EDC version that uses the
-current namespace.
+This extension is a compatibility shim that lets our Identity Hub accept the
+`org.eclipse.tractusx.vc.type` namespace in addition to `org.eclipse.edc.vc.type`. It is
+load-bearing for our own connector (which still emits the `tractusx` prefix, see above) as well
+as for external Tractus-X consumers (e.g. Cofinity-X beta). It can only be removed once both our
+own connector *and* all relevant external deployments have migrated to the
+`org.eclipse.edc.vc.type` namespace.

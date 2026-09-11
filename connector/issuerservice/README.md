@@ -20,9 +20,10 @@ The service can be run using either Docker or by executing the JAR file directly
 ### Using Docker
 
 1.  **Build the JAR** as described above.
-2.  **Build the Docker image**. From the project root directory, run:
+2.  **Build the Docker image**. From the project root directory, run (the build context is
+    `connector`, matching the Dockerfile's `COPY issuerservice/build/...` paths):
     ```bash
-    docker build -t issuerservice:latest -f connector/issuerservice/src/main/docker/Dockerfile .
+    docker build -t issuerservice:latest -f connector/issuerservice/src/main/docker/Dockerfile connector
     ```
 3.  **Run the Docker container** with the required environment variables:
     ```bash

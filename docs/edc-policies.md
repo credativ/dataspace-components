@@ -82,9 +82,9 @@ Before policy evaluation, the EDC connector requests the required VC scopes from
 
 | Condition | Requested scope |
 |---|---|
-| Always (default) | `org.eclipse.edc.vc.type:MembershipCredential:read` |
-| When a `HolderIdentifier` constraint is present | `org.eclipse.edc.vc.type:MembershipCredential:read` |
-| When constraints with prefix `DataAccess.` are present | `org.eclipse.edc.vc.type:DataProcessorCredential:read` |
+| Always (default) | `org.eclipse.tractusx.vc.type:MembershipCredential:read` |
+| When a `HolderIdentifier` constraint is present | `org.eclipse.tractusx.vc.type:MembershipCredential:read` |
+| When constraints with prefix `DataAccess.` are present | `org.eclipse.tractusx.vc.type:DataProcessorCredential:read` |
 
 Trusted issuers (configurable via `edc.demo.dcp.trusted.issuers`):
 - `did:web:dataspace-issuer`
@@ -99,7 +99,7 @@ Trusted issuers (configurable via `edc.demo.dcp.trusted.issuers`):
 - **`HolderIdentifier` constraint** only accepts `eq` and `isAnyOf` operators. Other operators are rejected.
 - **`DataAccess.level` constraint** only accepts the `eq` operator.
 - **`DataProcessorCredential`** has no automated issuance flow in the IssuerService.
-- **AND combinations** within a single constraint are not possible. Combinations are achieved either via `accessPolicy`/`contractPolicy` in ContractDefinitions or by using both `permission` and `obligation` in one PolicyDefinition.
+- A single **atomic constraint** carries exactly one `leftOperand`/`operator`/`rightOperand` triple and cannot express several conditions on one operand at once. Multiple atomic constraints can still be combined with the logical `and`/`or` operators (see the `member-and-participant-did` example above), or across `accessPolicy`/`contractPolicy` in ContractDefinitions, or by using both `permission` and `obligation` in one PolicyDefinition.
 
 ---
 
@@ -276,32 +276,9 @@ Requires a `DataProcessorCredential` with `level = "processing"`.
 }
 ```
 
----
-
-### Policy: `data-processor-sensitive`
-
-Requires a `DataProcessorCredential` with `level = "sensitive"`.
-
-```json
-{
-    "@context": ["https://w3id.org/edc/connector/management/v0.0.1"],
-    "@type": "PolicyDefinition",
-    "@id": "data-processor-sensitive",
-    "policy": {
-        "@type": "Set",
-        "obligation": [
-            {
-                "action": "use",
-                "constraint": {
-                    "leftOperand": "DataAccess.level",
-                    "operator": "eq",
-                    "rightOperand": "sensitive"
-                }
-            }
-        ]
-    }
-}
-```
+> The `rightOperand` value is free-form: it matches whatever `level` claim was issued in the
+> `DataProcessorCredential`. Use `"sensitive"`, `"restricted"`, or any other agreed value in place
+> of `"processing"` — no separate policy definition per level is needed.
 
 ---
 
@@ -342,70 +319,6 @@ Combines membership requirement and DataProcessor level in a single PolicyDefini
 
 ---
 
-### Policy: `member-and-sensitive-combined`
-
-Same as above, but with `level = "sensitive"`.
-
-```json
-{
-    "@context": ["https://w3id.org/edc/connector/management/v0.0.1"],
-    "@type": "PolicyDefinition",
-    "@id": "member-and-sensitive-combined",
-    "policy": {
-        "@type": "Set",
-        "permission": [
-            {
-                "action": "use",
-                "constraint": {
-                    "leftOperand": "MembershipCredential",
-                    "operator": "eq",
-                    "rightOperand": "active"
-                }
-            }
-        ],
-        "obligation": [
-            {
-                "action": "use",
-                "constraint": {
-                    "leftOperand": "DataAccess.level",
-                    "operator": "eq",
-                    "rightOperand": "sensitive"
-                }
-            }
-        ]
-    }
-}
-```
-
----
-
-### Policy: `data-access-restricted` (Custom Level)
-
-Example for a custom DataAccess level. The value (`"restricted"`) can be chosen freely as long as it matches the `level` claim in the issued `DataProcessorCredential`.
-
-```json
-{
-    "@context": ["https://w3id.org/edc/connector/management/v0.0.1"],
-    "@type": "PolicyDefinition",
-    "@id": "data-access-restricted",
-    "policy": {
-        "@type": "Set",
-        "obligation": [
-            {
-                "action": "use",
-                "constraint": {
-                    "leftOperand": "DataAccess.level",
-                    "operator": "eq",
-                    "rightOperand": "restricted"
-                }
-            }
-        ]
-    }
-}
-```
-
----
-
 ## Policy Combinations in ContractDefinitions
 
 A `ContractDefinition` links two policies to an asset:
@@ -420,7 +333,6 @@ A `ContractDefinition` links two policies to an asset:
 | Specific participant only | `participant-did-exact` | `participant-did-exact` |
 | Defined allow-list of participants | `participant-did-allowlist` | `participant-did-allowlist` |
 | Members only, DataProcessor level required for transfer | `members-only` | `data-processor-processing` |
-| Members only, sensitive level required for transfer | `members-only` | `data-processor-sensitive` |
 | All see asset, DataProcessor level required for transfer | `open-access` | `data-processor-processing` |
 | All requirements in one policy | `member-and-processing-combined` | `member-and-processing-combined` |
 

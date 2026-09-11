@@ -91,7 +91,7 @@ injected as environment variables from the chart, not from a `.env` file):
 | `TRANSFER_PROCESS_URL` | Consumer connector: transfer process endpoint |
 | `TRANSFER_INFO_URL` | Consumer connector: EDR info endpoint |
 | `BASYX_SERVER_URL` | Optional: BaSyx AAS server for the asset-creation form |
-| `INIT_USER_EMAIL` / `INIT_USER_PASSWORD` / `INIT_USER_NAME` | Initial admin user, created on first startup if no users exist (see [`docs/dashboard/init-user.md`](../docs/dashboard/init-user.md)) |
+| `INIT_USER_EMAIL` / `INIT_USER_PASSWORD` / `INIT_USER_NAME` | Initial admin user, created on first startup if no users exist (see [`docs/edc-dashboard/init-user.md`](../docs/edc-dashboard/init-user.md)) |
 
 ## Known limitations
 

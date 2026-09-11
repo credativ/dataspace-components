@@ -36,7 +36,7 @@ Use clear, descriptive commit messages. Prefixing with a type (`fix:`, `feat:`, 
 
 Releases are manifest-based: a `releases/<version>.yaml` records which built images belong together, and pushing the `release-<version>` tag runs **Promote release**, which retags the images to the release SemVer and publishes both Helm charts at that version (the charts are pinned in the release commit; there are no separate `chart-*-v*` tags). See [`docs/versioning.md`](docs/versioning.md) and [`releases/README.md`](releases/README.md) for the full procedure.
 
-Every merge to `main` additionally publishes **snapshot** builds of the changed component: images tagged with the short commit SHA (plus a moving `main` tag) and charts versioned `X.Y.Z-main.g<sha>`. See [`docs/versioning.md`](docs/versioning.md) for the full artifact/version overview.
+Every merge to `main` additionally publishes **snapshot** builds of the changed component: images tagged `<UTC timestamp>-<branch>-<short SHA>` (plus a moving `main` tag) and charts versioned `X.Y.Z-<UTC timestamp>.<branch>.g<short SHA>`. See [`docs/versioning.md`](docs/versioning.md) for the full artifact/version overview.
 
 ## Security
 

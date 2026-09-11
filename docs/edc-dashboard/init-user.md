@@ -6,19 +6,21 @@ This document describes how the Dashboard creates the initial admin user on firs
 
 To log into the Dashboard, at least one user must exist in its PostgreSQL database.
 The Dashboard seeds this user itself at startup — there is no separate Kubernetes
-Job. The database schema is bootstrapped (idempotent `CREATE TABLE IF NOT EXISTS`)
-before seeding runs, following the repo-wide autocreate convention.
+Job. Pending Drizzle migrations are applied first (`runMigrations`); the baseline
+migration uses `CREATE TABLE IF NOT EXISTS` so it is a no-op on databases carried
+over from the previous runtime-DDL bootstrap, and later migrations are normal
+versioned `ALTER`s.
 
 ## How It Works
 
-On startup the server bootstraps the schema, then checks whether any users exist.
+On startup the server applies migrations, then checks whether any users exist.
 If none are found, it creates one from the `INIT_USER_*` environment variables.
 
 ```
 Dashboard starts
       │
       ▼
-bootstrapSchema(pool)   (CREATE TABLE IF NOT EXISTS …)
+runMigrations(log)   (apply pending Drizzle migrations)
       │
       ▼
 seedInitialData()
@@ -27,7 +29,7 @@ seedInitialData()
       │
       ├─ users table not empty? → skip (log info)
       │
-      └─ createUser({ name, email, password })   (bcrypt, 10 rounds)
+      └─ createUser({ name, email, password })   (bcryptjs, 10 rounds)
 ```
 
 The seeding is idempotent — it only runs when the table has no users.
@@ -51,14 +53,14 @@ export async function seedInitialData(log) {
 }
 ```
 
-**`packages/server/src/index.ts`** — called after the schema bootstrap:
+**`packages/server/src/index.ts`** — called after migrations run:
 
 ```ts
-await bootstrapSchema(pool);
+await runMigrations(app.log);
 await seedInitialData(app.log);
 ```
 
-Passwords are hashed with bcrypt (10 rounds) in `userService.createUser`; the
+Passwords are hashed with `bcryptjs` (10 rounds) in `userService.createUser`; the
 plain password is never stored.
 
 ## Environment Variables
