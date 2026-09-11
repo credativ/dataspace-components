@@ -23,7 +23,7 @@ the topic you need.
 | Document | What it covers |
 |---|---|
 | [auto-seeding.md](auto-seeding.md) | Issuer/participant auto-seeding via Helm hook Jobs |
-| [seeding.md](seeding.md) | The Issuer Seeder Dashboard web UI |
+| [seeding.md](seeding.md) | The Issuer Dashboard web UI (and deploy-time seeding) |
 
 ## Dashboard
 

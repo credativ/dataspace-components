@@ -118,7 +118,7 @@ CORE_INGRESS_SET := --set ingress.tls=true --set ingress.className=nginx --set i
 EDC_INGRESS_SET  := --set ingress.enabled=true --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set ingress.hostname=$(EDC_HOSTNAME) --set identityHub.ingress.hostname=$(EDC_HOSTNAME) --set identityHub.ingress.tls=true --set-file global.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file participantSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem --set edc.trustedIssuers=$(E2E_ISSUER_DID)
 EDC_INGRESS_SET_B := --set ingress.enabled=true --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set ingress.hostname=$(EDC_HOSTNAME_B) --set identityHub.ingress.hostname=$(EDC_HOSTNAME_B) --set identityHub.ingress.tls=true --set-file global.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file participantSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem --set edc.trustedIssuers=$(E2E_ISSUER_DID)
 else
-CORE_INGRESS_SET := --set ingress.tls=false --set issuerSeeder.ingress.enabled=false --set issuerSeeder.ingress.hostname=$(ISSUER_SVC) --set issuerSeeder.adminDomain=http://$(ISSUER_ADMIN_SVC)
+CORE_INGRESS_SET := --set ingress.tls=false --set issuerSeeder.issuerHostname=$(ISSUER_SVC) --set issuerSeeder.adminDomain=http://$(ISSUER_ADMIN_SVC)
 EDC_INGRESS_SET  := --set identityHub.ingress.hostname=$(IDENTITY_HUB_SVC) --set identityHub.ingress.tls=false --set ingress.enabled=false
 EDC_INGRESS_SET_B := --set identityHub.ingress.hostname=$(IDENTITY_HUB_SVC_B) --set identityHub.ingress.tls=false --set ingress.enabled=false
 endif
@@ -139,7 +139,7 @@ DOCKER_RUN := docker run --rm
 help:
 	@echo "Targets:"
 	@echo "  build          Build connector (Gradle), dashboard (npm), seeders (pip) - fully containerized"
-	@echo "  images         Build the 6 deployable Docker images locally, tag :$(IMAGE_TAG)"
+	@echo "  images         Build the 7 deployable Docker images locally, tag :$(IMAGE_TAG)"
 	@echo "  charts-lint    Lint + unittest the Helm charts (ct, helm-unittest, required-values)"
 	@echo "  e2e            Spin up a local kind cluster, deploy dataspace-core + connector charts with"
 	@echo "                 the freshly-built local images, deploy BaSyx + seed demo AAS content,"
@@ -158,7 +158,8 @@ help:
 	@echo "  image-connector           Build connector image (runs full 'build' first)"
 	@echo "  image-identity-hub        Build Identity Hub image (runs full 'build' first)"
 	@echo "  image-issuerservice       Build Issuer Service image (runs full 'build' first)"
-	@echo "  image-dashboard           Build dashboard image"
+	@echo "  image-edc-dashboard       Build EDC dashboard image"
+	@echo "  image-issuer-dashboard    Build issuer dashboard image"
 	@echo "  image-issuer-seeder       Build issuer seeder image"
 	@echo "  image-participant-seeder  Build participant seeder image"
 	@echo ""
@@ -170,7 +171,7 @@ help:
 	@echo ""
 	@echo "Deployment and health checks (Docker, kind, kubectl and helm required):"
 	@echo "  kind-cluster              Create/reuse the kind cluster and select its kubectl context"
-	@echo "  kind-load                 Load the 6 local images into kind (build images first)"
+	@echo "  kind-load                 Load the 7 local images into kind (build images first)"
 	@echo "  deploy-core               Deploy core; updates chart dependencies and installs CNPG"
 	@echo "  deploy-connector          Deploy participant-a + dashboard (also deploys core)"
 	@echo "  deploy-connector-b        Deploy participant-b without dashboard (also deploys core)"
@@ -260,17 +261,17 @@ seeders-build: check-docker
 	done
 
 #
-# images - the 6 images that are ever actually published/deployed.
+# images - the 7 images that are ever actually published/deployed.
 # Deliberately excludes registrationservice (dead, not in any publish
 # workflow or chart), provider-seeder (no Dockerfile), and */web/Dockerfile
 # (unused companion UIs).
 #
 
 .PHONY: images image-connector image-identity-hub image-issuerservice \
-        image-edc-dashboard image-issuer-seeder image-participant-seeder
+        image-edc-dashboard image-issuer-dashboard image-issuer-seeder image-participant-seeder
 
 images: image-connector image-identity-hub image-issuerservice \
-        image-edc-dashboard image-issuer-seeder image-participant-seeder
+        image-edc-dashboard image-issuer-dashboard image-issuer-seeder image-participant-seeder
 
 # The three Java runtime images copy a prebuilt jar (ARG JAR=...), so they
 # depend on the containerized Gradle build above having produced it first.
@@ -293,6 +294,9 @@ image-issuerservice: build check-docker
 
 image-edc-dashboard: check-docker
 	docker build -f edc-dashboard/Dockerfile -t $(IMG_PREFIX)/edc-dashboard:$(IMAGE_TAG) edc-dashboard
+
+image-issuer-dashboard: check-docker
+	docker build -f issuer-dashboard/Dockerfile -t $(IMG_PREFIX)/issuer-dashboard:$(IMAGE_TAG) issuer-dashboard
 
 image-issuer-seeder: check-docker
 	docker build -f seeders/issuer-seeder/Dockerfile \
@@ -367,6 +371,7 @@ kind-load: kind-cluster
 	kind load docker-image $(IMG_PREFIX)/identity-hub:$(IMAGE_TAG)       --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/issuerservice:$(IMAGE_TAG)      --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/edc-dashboard:$(IMAGE_TAG)          --name $(KIND_CLUSTER)
+	kind load docker-image $(IMG_PREFIX)/issuer-dashboard:$(IMAGE_TAG)   --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/issuer-seeder:$(IMAGE_TAG)      --name $(KIND_CLUSTER)
 	kind load docker-image $(IMG_PREFIX)/participant-seeder:$(IMAGE_TAG) --name $(KIND_CLUSTER)
 
@@ -451,6 +456,10 @@ deploy-core: charts-deps cluster-prereqs
 		--set image.tag=$(IMAGE_TAG) \
 		--set issuerSeeder.image.tag=$(IMAGE_TAG) \
 		--set issuerSeeder.autoSeed.enabled=$(AUTO_SEED) \
+		--set issuerDashboard.enabled=true \
+		--set issuerDashboard.image.tag=$(IMAGE_TAG) \
+		--set issuerDashboard.issuerDomain=http://$(ISSUER_SVC) \
+		--set issuerDashboard.adminDomain=http://$(ISSUER_ADMIN_SVC) \
 		$(CORE_INGRESS_SET) \
 		--wait --timeout $(HELM_TIMEOUT)
 

@@ -7,11 +7,13 @@ image:
 issuerSeeder:
   image:
     tag: "0.14.1-development-d7a68822"
+
+issuerDashboard:
   enabled: true
+  basePath: /issuer-dashboard
   ingress:
     enabled: true
     className: "nginx"
-    subpath: /issuer-seeder
     tls: true
     annotations:
       cert-manager.io/cluster-issuer: "letsencrypt"

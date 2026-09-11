@@ -1,0 +1,58 @@
+suite: "dataspace-core issuerDashboard toggle"
+
+values:
+  - ../values/values.unittest.yaml
+
+tests:
+  - it: "issuerDashboard Deployment absent when disabled (default)"
+    template: templates/issuerDashboard/deployment.yaml
+    set:
+      issuerDashboard.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "issuerDashboard Deployment present when enabled"
+    template: templates/issuerDashboard/deployment.yaml
+    set:
+      issuerDashboard.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Deployment
+
+  - it: "issuerDashboard Service absent when disabled"
+    template: templates/issuerDashboard/service.yaml
+    set:
+      issuerDashboard.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "issuerDashboard provisions its own database on the shared cluster when enabled"
+    template: templates/issuerDashboard/postgres.database.yaml
+    set:
+      issuerDashboard.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Database
+      - equal:
+          path: spec.name
+          value: issuerdashboard
+
+  - it: "issuerDashboard config secret carries the issuer connection settings"
+    template: templates/issuerDashboard/secret.yaml
+    set:
+      issuerDashboard.enabled: true
+    asserts:
+      - isKind:
+          of: Secret
+      - equal:
+          path: stringData.ISSUER_KEY
+          value: "dXNlcg==.cGFzcw=="
+      - equal:
+          path: stringData.PGDATABASE
+          value: issuerdashboard

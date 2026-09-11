@@ -1,0 +1,32 @@
+{{- if and .Values.issuerDashboard.enabled .Values.issuerDashboard.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}
+  labels:
+    {{- include "dataspace-core-issuer-dashboard.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}
+  minReplicas: {{ .Values.issuerDashboard.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.issuerDashboard.autoscaling.maxReplicas }}
+  metrics:
+    {{- if .Values.issuerDashboard.autoscaling.targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.issuerDashboard.autoscaling.targetCPUUtilizationPercentage }}
+    {{- end }}
+    {{- if .Values.issuerDashboard.autoscaling.targetMemoryUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.issuerDashboard.autoscaling.targetMemoryUtilizationPercentage }}
+    {{- end }}
+{{- end }}

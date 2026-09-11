@@ -2,7 +2,7 @@
 {{- $hasAttestations := .Values.issuerSeeder.definitions.attestations }}
 {{- $hasCredentials := .Values.issuerSeeder.definitions.credentials }}
 {{- $hasAny := or $hasParticipants $hasAttestations $hasCredentials }}
-{{- if and (or .Values.issuerSeeder.enabled .Values.issuerSeeder.autoSeed.enabled) $hasAny }}
+{{- if and .Values.issuerSeeder.autoSeed.enabled $hasAny }}
 {{- if $hasParticipants }}
 ---
 apiVersion: v1

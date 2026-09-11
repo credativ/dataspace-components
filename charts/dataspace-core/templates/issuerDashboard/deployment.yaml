@@ -1,0 +1,141 @@
+{{- if .Values.issuerDashboard.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}
+  labels:
+    {{- include "dataspace-core-issuer-dashboard.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.issuerDashboard.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "dataspace-core-issuer-dashboard.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Automatically redeploy the pod on config changes
+        checksum/secret: {{ include (print $.Template.BasePath "/issuerDashboard/secret.yaml") . | sha256sum }}
+      {{- with .Values.issuerDashboard.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "dataspace-core-issuer-dashboard.labels" . | nindent 8 }}
+        {{- with .Values.issuerDashboard.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "dataspace-core-issuer-dashboard.serviceAccountName" . }}
+      {{- with .Values.issuerDashboard.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or .Values.issuerDashboard.trustedCaCertPem .Values.waitForDb.enabled }}
+      initContainers:
+        {{- if .Values.waitForDb.enabled }}
+        # Wait for the shared CNPG cluster to accept connections and for the
+        # declaratively-provisioned issuerdashboard role/database to be reconciled,
+        # so the app never races the cluster bootstrap on startup.
+        {{- include "common.waitForPostgres" (dict "host" (printf "%s-rw" (include "dataspace-core.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
+        {{- include "common.waitForPostgresAuth" (dict "host" (printf "%s-rw" (include "dataspace-core.fullname" .)) "database" "issuerdashboard" "secretName" (printf "%s-db-credentials" (include "dataspace-core-issuer-dashboard.fullname" .)) "waitForDb" .Values.waitForDb) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.issuerDashboard.trustedCaCertPem }}
+        # This dashboard is a plain Node.js app; point NODE_EXTRA_CA_CERTS at the
+        # extra CA so its HTTPS calls to a self-signed Issuer Service ingress
+        # succeed. The PEM is passed through env (ISSUER_CA_CERT_PEM in the config
+        # secret) and consumed directly by the app - no file needed here, but we
+        # still write it so NODE_EXTRA_CA_CERTS can be used as an alternative.
+        - name: ca-bundle
+          image: {{ .Values.waitForDb.image }}
+          command:
+            - sh
+            - -c
+            - printf '%s' "$ISSUER_CA_CERT_PEM" > /cacerts/ca-bundle.pem
+          env:
+            - name: ISSUER_CA_CERT_PEM
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}-config
+                  key: ISSUER_CA_CERT_PEM
+          volumeMounts:
+            - name: ca-bundle
+              mountPath: /cacerts
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: issuer-dashboard
+          {{- with .Values.issuerDashboard.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: "{{ .Values.issuerDashboard.image.repository }}:{{ .Values.issuerDashboard.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.issuerDashboard.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}-config
+            - secretRef:
+                name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}-initial-user
+          env:
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}-db-credentials
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}-db-credentials
+                  key: password
+            {{- if .Values.issuerDashboard.trustedCaCertPem }}
+            - name: NODE_EXTRA_CA_CERTS
+              value: /cacerts/ca-bundle.pem
+            {{- end }}
+            {{- range $key, $value := .Values.issuerDashboard.additionalVars }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.issuerDashboard.service.port }}
+              protocol: TCP
+          {{- with .Values.issuerDashboard.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.issuerDashboard.volumeMounts .Values.issuerDashboard.trustedCaCertPem }}
+          volumeMounts:
+            {{- if .Values.issuerDashboard.trustedCaCertPem }}
+            - name: ca-bundle
+              mountPath: /cacerts
+              readOnly: true
+            {{- end }}
+            {{- with .Values.issuerDashboard.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+      {{- if or .Values.issuerDashboard.volumes .Values.issuerDashboard.trustedCaCertPem }}
+      volumes:
+        {{- if .Values.issuerDashboard.trustedCaCertPem }}
+        - name: ca-bundle
+          emptyDir: {}
+        {{- end }}
+        {{- with .Values.issuerDashboard.volumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      {{- with .Values.issuerDashboard.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.issuerDashboard.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.issuerDashboard.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

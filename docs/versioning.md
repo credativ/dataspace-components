@@ -195,6 +195,7 @@ All artifacts live under `ghcr.io/credativ/dataspace-components/`.
 | `identity-hub` | same as `connector` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 | `issuerservice` | same as `connector` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 | `edc-dashboard` | `edc-dashboard/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
+| `issuer-dashboard` | `issuer-dashboard/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 | `issuer-seeder` | `seeders/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 | `participant-seeder` | `seeders/**` | `X.Y.Z` (+ `latest`) | `<timestamp>-<branch>-<sha>`, `main` |
 

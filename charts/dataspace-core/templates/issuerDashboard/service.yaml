@@ -1,0 +1,17 @@
+{{- if .Values.issuerDashboard.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "dataspace-core-issuer-dashboard.fullname" . }}
+  labels:
+    {{- include "dataspace-core-issuer-dashboard.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.issuerDashboard.service.type }}
+  ports:
+    - port: {{ .Values.issuerDashboard.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "dataspace-core-issuer-dashboard.selectorLabels" . | nindent 4 }}
+{{- end }}
