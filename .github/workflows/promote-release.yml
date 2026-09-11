@@ -133,6 +133,8 @@ jobs:
           git config user.email "release-bot@users.noreply.github.com"
           git commit -am "chore(release): pin charts to release ${VERSION}"
           git push -u origin "$BR"
-          gh pr create --fill \
+          # No --fill: title/body are explicit, and --fill would try to diff
+          # against origin/main, which the shallow tag checkout doesn't have.
+          gh pr create --base main --head "$BR" \
             --title "Release ${VERSION}" \
             --body "Auto-pinned from \`$MANIFEST\`. Merge, then push the chart-*-v* tags to publish the charts."
