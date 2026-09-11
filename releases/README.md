@@ -104,31 +104,29 @@ never touch chart internals:
 
 ## Cutting a release
 
-1. Create the manifest. Run the interactive scaffolder, which reads the
-   already-built images from GHCR, pre-fills sensible `source`/`target`
-   suggestions, and offers to commit the manifest and create the
-   `release-<version>` tag:
+1. Create the manifest and pin the charts. Run the interactive scaffolder, which
+   reads the already-built images from GHCR, pre-fills sensible `source`/`target`
+   suggestions, writes the manifest, then pins the charts to it
+   (`hack/pin-charts.py`) and commits the manifest **and** the pinned charts in
+   one self-contained commit, offering to create the `release-<version>` tag:
    ```bash
-   releases/new-release.py          # writes releases/<version>.yaml
+   releases/new-release.py          # writes releases/<version>.yaml + pins charts
    releases/new-release.py --show   # just print detected builds + suggestions
    ```
    (requires `gh` with the `read:packages` scope —
-   `gh auth refresh -s read:packages`). Or copy
-   [`releases/001-example.yaml`](001-example.yaml) to `releases/<version>.yaml`
-   by hand and set each `source`/`target` yourself.
-2. Push the `release-<version>` tag (the scaffolder can do this for you). This
-   triggers **Promote release**, which retags the images in GHCR and opens a PR
-   pinning the charts and setting both charts' `version` to `<version>`. To run
-   it manually instead, use Actions → Run workflow on the tag, or pass the
-   version explicitly.
-3. Review and merge the PR.
-4. Push the chart tags to publish the charts (validated against `Chart.yaml` by
-   `publish-charts.yml`). Both use the release version:
-   ```bash
-   git tag chart-connector-v<version>
-   git tag chart-dataspace-core-v<version>
-   git push origin --tags
-   ```
+   `gh auth refresh -s read:packages`, and `ruamel.yaml` for the pin step). Or
+   copy [`releases/001-example.yaml`](001-example.yaml) to
+   `releases/<version>.yaml` by hand, set each `source`/`target`, and run
+   `python hack/pin-charts.py releases/<version>.yaml` yourself before committing.
+2. Get the release commit onto `main` the usual way (open a PR for the branch the
+   scaffolder committed to, review the manifest + chart diff, merge). Because the
+   pin already rode in with the commit, no separate auto-PR is opened.
+3. Push the `release-<version>` tag (the scaffolder can do this for you). This
+   triggers **Promote release**, which does the whole release: it retags the
+   images in GHCR, then publishes both Helm charts at `<version>` (the charts were
+   pinned in the release commit; the publish job is gated on the image promotion).
+   There are no separate `chart-*-v*` tags. To run it manually instead, use
+   Actions → Run workflow on the tag, or pass the version explicitly.
 
 ## Safety notes
 

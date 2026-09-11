@@ -1,10 +1,14 @@
 name: Promote release
 
-# Assemble one coordinated release from a manifest in releases/. Images are
-# *promoted* (retagged), never rebuilt, so a release is bit-identical to the
-# snapshot build that was tested on main. Charts are pinned to those tags via a
-# PR; the actual chart publish stays with publish-charts.yml (triggered by the
-# chart-*-v* tags pushed after the PR is merged).
+# Assemble one coordinated release from a manifest in releases/. One pushed
+# `release-<version>` tag does the whole release:
+#   A. promote-images  — retag (never rebuild) each source snapshot to its release
+#      tag in GHCR, so the released image is bit-identical to what was tested.
+#   B. publish-charts  — package + push both Helm charts. The charts were already
+#      pinned to this release in the tagged commit (releases/new-release.py runs
+#      hack/pin-charts.py and commits the manifest + pinned charts together), so
+#      there is nothing to patch; this job just publishes them, gated on the
+#      images so a published chart only ever references tags that now exist.
 #
 # Triggered by pushing a `release-<version>` tag (the release scaffolder,
 # releases/new-release.py, offers to create and push it). `workflow_dispatch`
@@ -20,9 +24,8 @@ on:
         required: false
 
 permissions:
-  contents: write        # push the release branch for the values.yaml PR
+  contents: read         # checkout to read the manifest
   packages: write        # retag images in GHCR
-  pull-requests: write   # open the PR
 
 env:
   REG: ghcr.io/credativ/dataspace-components
@@ -99,42 +102,51 @@ jobs:
               fi
             done
 
-  # ── B. Pin the charts to the promoted tags, bump chart versions, open a PR ──
-  update-charts:
+  # ── B. Publish the Helm charts pinned in the release commit ──
+  # The charts were already pinned to this release by releases/new-release.py and
+  # ride in the tagged commit, so there is nothing to patch — we just package and
+  # push them. Gated on promote-images so the published charts only ever reference
+  # image tags that now exist in GHCR.
+  publish-charts:
     needs: [setup, promote-images]
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chart: [connector, dataspace-core]
     env:
-      MANIFEST: releases/${{ needs.setup.outputs.version }}.yaml
       VERSION: ${{ needs.setup.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
+      - uses: azure/setup-helm@v4
 
-      # ruamel.yaml edits the charts in round-trip mode so only the changed
-      # scalars move — comments and formatting stay intact, keeping the PR
-      # reviewable. (mikefarah yq reformats the whole file, so it is not used
-      # here.)
-      - run: pip install "ruamel.yaml>=0.18"
+      - run: helm repo add hashicorp https://helm.releases.hashicorp.com
+      - run: helm repo add jaegertracing https://jaegertracing.github.io/helm-charts
 
-      - name: Pin charts to the manifest's image tags + bump chart versions
-        run: python hack/pin-charts.py "$MANIFEST"
-
-      - name: Open PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate Chart.yaml version matches the release
+        # Chart.yaml stays the single source of truth for the chart version;
+        # releases/new-release.py pins it to the release version. Guard against a
+        # drifted commit whose Chart.yaml disagrees with the release-<version> tag.
         run: |
-          set -euo pipefail
-          BR="release/${VERSION}"
-          git switch -c "$BR"
-          git config user.name  "release-bot"
-          git config user.email "release-bot@users.noreply.github.com"
-          git commit -am "chore(release): pin charts to release ${VERSION}"
-          git push -u origin "$BR"
-          # No --fill: title/body are explicit, and --fill would try to diff
-          # against origin/main, which the shallow tag checkout doesn't have.
-          gh pr create --base main --head "$BR" \
-            --title "Release ${VERSION}" \
-            --body "Auto-pinned from \`$MANIFEST\`. Merge, then push the chart-*-v* tags to publish the charts."
+          CHART_VERSION="$(awk '/^version:/{print $2; exit}' charts/${{ matrix.chart }}/Chart.yaml)"
+          if [ "$CHART_VERSION" != "$VERSION" ]; then
+            echo "::error::charts/${{ matrix.chart }}/Chart.yaml version ($CHART_VERSION) != release version ($VERSION). Re-pin the charts (hack/pin-charts.py) in the release commit."
+            exit 1
+          fi
+
+      # Use `dependency build` (not `update`) so the published chart pins exactly
+      # the dependency versions recorded in the committed Chart.lock — the same
+      # versions CI lints and unit-tests against.
+      - run: helm dependency build charts/${{ matrix.chart }}
+
+      - name: Package chart
+        run: helm package charts/${{ matrix.chart }} -d dist
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Push chart
+        # helm package names the .tgz by Chart.yaml `name:` (which can differ from
+        # the directory, e.g. charts/connector -> edc-connector-*.tgz). Exactly one
+        # chart is packaged per matrix job, so dist/*.tgz is unambiguous.
+        run: helm push dist/*.tgz oci://ghcr.io/credativ/dataspace-components/charts

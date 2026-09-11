@@ -4,8 +4,8 @@ name: Snapshot Helm charts
 # repackages the application charts with a pre-release version derived from the
 # chart's own version plus a <UTC timestamp>.<branch>.g<short SHA> suffix
 # (e.g. `0.1.0-20260909T143012Z.main.g1a2b3c4d`) and pushes them to the same OCI
-# location as releases. Released charts (clean SemVer) come from
-# publish-charts.yml instead.
+# location as releases. Released charts (clean SemVer) are published by the
+# publish-charts job in promote-release.yml instead (on the release-* tag).
 on:
   push:
     branches: [main]

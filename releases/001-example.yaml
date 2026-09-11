@@ -5,12 +5,12 @@
 # A release is one coordinated set of already-built, already-tested component
 # builds, published together under a single version. A contributor edits ONLY
 # the manifest to describe "which build of each component belongs to this
-# release". The promote-release workflow then:
-#   1. retags each `source` image to its `target` release label in GHCR
-#      (retag, NOT rebuild — the release is bit-identical to the tested build),
-#   2. pins charts/*/values.yaml to those targets and sets both charts' version
-#      to this manifest's `version` (lockstep),
-#   3. opens a PR with the result.
+# release"; releases/new-release.py then pins charts/*/values.yaml to those
+# targets, sets both charts' version to this manifest's `version` (lockstep), and
+# commits the manifest + pinned charts together in one self-contained commit.
+# Pushing the `release-<version>` tag runs the promote-release workflow, which
+# retags each `source` image to its `target` label in GHCR (retag, NOT rebuild —
+# the release is bit-identical to the tested build).
 #
 # See releases/README.md for the full format and the release procedure.
 

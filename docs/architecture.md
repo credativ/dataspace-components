@@ -309,8 +309,8 @@ graph TB
 GitHub Actions workflows in `.github/workflows/`. Three categories: **CI** workflows
 validate every push / pull request to `main`; **snapshot** workflows run on every push to
 `main` and publish timestamp-tagged intermediate builds; **release** publishing promotes a
-snapshot to a SemVer release — `promote-release` retags the snapshot images, and
-`publish-charts` packages the OCI charts. All push to GHCR
+snapshot to a SemVer release — `promote-release` retags the snapshot images and then
+packages + pushes the OCI charts (both from one `release-*` tag). All push to GHCR
 (see [`docs/versioning.md`](versioning.md)).
 
 ```mermaid
@@ -330,9 +330,9 @@ graph LR
         SN4["snapshot-charts<br/>charts/**<br/>→ OCI charts"]
     end
 
-    subgraph release["Release — on git tag → GHCR"]
-        PR1["promote-release<br/>tag: release-*<br/>→ retag snapshot images<br/>to release SemVer"]
-        PB4["publish-charts<br/>tag: chart-*-v*<br/>→ OCI charts"]
+    subgraph release["Release — on release-* git tag → GHCR"]
+        PR1["promote-release<br/>tag: release-*<br/>A. retag snapshot images<br/>to release SemVer"]
+        PB4["promote-release<br/>(publish-charts job)<br/>B. OCI charts (after A)"]
     end
 
     Reg["ghcr.io/credativ/<br/>dataspace-components"]
@@ -340,6 +340,7 @@ graph LR
     SN1 & SN2 & SN3 -->|"docker buildx<br/>amd64 + arm64"| Reg
     SN4 -->|"helm push (OCI)"| Reg
     PR1 -->|"retag (no rebuild)"| Reg
+    PR1 --> PB4
     PB4 -->|"helm push (OCI)"| Reg
 
     Note1["Release image tag = promoted snapshot as SemVer (+ latest if stable);<br/>chart = SemVer (lockstep with the release)"]
