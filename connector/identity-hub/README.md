@@ -4,9 +4,15 @@ Custom Identity Hub runtime for the DCP demo.
 
 ## Extensions
 
-### MtlsExtension
+### MtlsExtension (currently inactive)
 
 `org.eclipse.edc.demo.dcp.ih.MtlsExtension`
+
+> **Status: not registered / not loaded.** The class exists but is **not** listed in
+> `src/main/resources/META-INF/services/org.eclipse.edc.spi.system.ServiceExtension` (which only
+> registers `IdentityHubExtension`) and carries no auto-registration, so the EDC `ServiceLoader`
+> never instantiates it. The mTLS behaviour described below is therefore inactive at runtime.
+> This section documents the intended behaviour for when the extension is enabled. Experimental.
 
 Configures mutual TLS (mTLS) for all outbound HTTP connections made by the Identity Hub — specifically DID-Web resolution and credential issuance requests.
 

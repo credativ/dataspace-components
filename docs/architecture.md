@@ -25,12 +25,12 @@ graph TB
     end
 
     subgraph DataspaceCore["Dataspace Core — one instance per dataspace"]
-        subgraph IssuerSvc["Issuer Service (:9876)"]
+        subgraph IssuerSvc["Issuer Service (:10010–10016, statuslist :6666)"]
             ISS["Eclipse EDC runtime<br/>Extensions: superuser-seed,<br/>request-body-capture"]
             ISDB[("PostgreSQL<br/>(credential definitions<br/>& attestations)")]
             ISS --- ISDB
         end
-        RS["Registration Service"]
+        ISD["Issuer Dashboard<br/>(Fastify + React SPA, :8080)"]
     end
 
     subgraph ProviderNS["Provider Participant"]
@@ -39,7 +39,7 @@ graph TB
             PC_ext["Extensions:<br/>· dcp-impl (VC policy evaluation)<br/>· did-policy (HolderIdentifier policy)<br/>· dsp-bearer-token-compat<br/>· did-example-resolver<br/>· request-body-capture"]
             PC --- PC_ext
         end
-        subgraph IHP_box["Identity Hub (Ports 19292–19295)"]
+        subgraph IHP_box["Identity Hub (Ports 7080–7084)"]
             IHP["Eclipse EDC<br/>Identity Hub"]
             IHP_ext["Extensions:<br/>· superuser-seed<br/>· did-example-resolver<br/>· request-body-capture<br/>· contract-negotiation-scope-compat"]
             VaultP[("HashiCorp Vault<br/>(keys & secrets)")]
@@ -50,12 +50,12 @@ graph TB
     end
 
     subgraph ConsumerNS["Consumer Participant"]
-        subgraph CC_box["EDC Connector (Ports 29191–29194, 29291)"]
+        subgraph CC_box["EDC Connector (Ports 19191–19194, 19291 · separate namespace)"]
             CC["Eclipse EDC runtime"]
             CC_ext["Extensions:<br/>· dcp-impl (VC policy evaluation)<br/>· did-policy (HolderIdentifier policy)<br/>· dsp-bearer-token-compat<br/>· did-example-resolver<br/>· request-body-capture"]
             CC --- CC_ext
         end
-        subgraph IHC_box["Identity Hub (Ports 29292–29295)"]
+        subgraph IHC_box["Identity Hub (Ports 7080–7084 · separate namespace)"]
             IHC["Eclipse EDC<br/>Identity Hub"]
             IHC_ext["Extensions:<br/>· superuser-seed<br/>· did-example-resolver<br/>· request-body-capture<br/>· contract-negotiation-scope-compat"]
             VaultC[("HashiCorp Vault<br/>(keys & secrets)")]
@@ -257,7 +257,7 @@ graph TB
 
             subgraph ih_deploy["Identity Hub Deployment"]
                 IH_pod["Identity Hub Pod<br/>(image: dataspace-components/connector)"]
-                IH_svc["Services:<br/>· API :19292<br/>· Management :19294<br/>· Identity API :19295"]
+                IH_svc["Services:<br/>· API :7080<br/>· Identity :7081<br/>· Credentials :7082<br/>· DID :7083<br/>· STS :7084"]
                 IH_ing["Ingress<br/>(did:web endpoint)"]
                 IH_pod --- IH_svc
                 IH_svc --- IH_ing
@@ -318,16 +318,18 @@ graph LR
     subgraph ci["CI — validate on push / PR to main"]
         CI1["ci-connector<br/>(gradle build + e2e tests)"]
         CI2["ci-edc-dashboard<br/>(npm ci + npm audit)"]
-        CI3["ci-seeders<br/>(pip install + compileall)"]
-        CI4["ci-charts<br/>(ct lint + required-values<br/>+ helm-unittest)"]
-        CI5["secret-scan<br/>(gitleaks)"]
+        CI3["ci-issuer-dashboard<br/>(npm ci + npm audit)"]
+        CI4["ci-seeders<br/>(pip install + compileall)"]
+        CI5["ci-charts<br/>(ct lint + required-values<br/>+ helm-unittest)"]
+        CI6["secret-scan<br/>(gitleaks)"]
     end
 
     subgraph snapshot["Snapshot — on push to main → GHCR"]
         SN1["snapshot-connector<br/>connector/**<br/>→ connector, identity-hub,<br/>issuerservice"]
         SN2["snapshot-edc-dashboard<br/>edc-dashboard/**<br/>→ edc-dashboard"]
-        SN3["snapshot-seeders<br/>seeders/**<br/>→ seeder images"]
-        SN4["snapshot-charts<br/>charts/**<br/>→ OCI charts"]
+        SN3["snapshot-issuer-dashboard<br/>issuer-dashboard/**<br/>→ issuer-dashboard"]
+        SN4["snapshot-seeders<br/>seeders/**<br/>→ seeder images"]
+        SN5["snapshot-charts<br/>charts/**<br/>→ OCI charts"]
     end
 
     subgraph release["Release — on release-* git tag → GHCR"]
@@ -337,8 +339,8 @@ graph LR
 
     Reg["ghcr.io/credativ/<br/>dataspace-components"]
 
-    SN1 & SN2 & SN3 -->|"docker buildx<br/>amd64 + arm64"| Reg
-    SN4 -->|"helm push (OCI)"| Reg
+    SN1 & SN2 & SN3 & SN4 -->|"docker buildx<br/>amd64 + arm64"| Reg
+    SN5 -->|"helm push (OCI)"| Reg
     PR1 -->|"retag (no rebuild)"| Reg
     PR1 --> PB4
     PB4 -->|"helm push (OCI)"| Reg

@@ -22,13 +22,14 @@ extensions](#extensions) below.
 | [`edc-connector/`](edc-connector/) | The dataspace connector: provider/consumer contract negotiation and data transfer (DSP, control plane, data plane). Built and deployed via the root [`Dockerfile`](Dockerfile). | [`edc-connector/README.md`](edc-connector/README.md), [Build & Run (local)](#build--run-local) |
 | [`identity-hub/`](identity-hub/) | DCP Identity Hub: manages this participant's Verifiable Credentials and responds to presentation requests. | [`identity-hub/README.md`](identity-hub/README.md) |
 | [`issuerservice/`](issuerservice/) | Issues Verifiable Credentials to participants (membership, dataprocessor, etc.) and manages credential/attestation definitions. | [`issuerservice/README.md`](issuerservice/README.md) |
-| [`registrationservice/`](registrationservice/) | EDC Registration Service runtime, bundling connector, Identity Hub, and registration-service extensions into one process. Present in the build but not currently published as an image or deployed by the Helm charts — no dedicated docs yet. | — |
+| [`registrationservice/`](registrationservice/) | EDC Registration Service runtime, bundling connector, Identity Hub, and registration-service extensions into one process. **Not part of the Gradle build** (not included in `settings.gradle.kts`) and not published as an image or deployed by the Helm charts — experimental, no dedicated docs yet. | — |
 
 ## Extensions
 
 Shared `ServiceExtension` modules under [`extensions/`](extensions/), pulled into one or more of
 the runtimes above via `runtimeOnly(project(":extensions:..."))` in each runtime's
-`build.gradle.kts`.
+`build.gradle.kts`. Note that `mtls-client-cert` is included as a Gradle module but is currently
+**not** wired into any runtime (see its row below).
 
 | Module | Purpose | Docs |
 |---|---|---|
@@ -37,7 +38,7 @@ the runtimes above via `runtimeOnly(project(":extensions:..."))` in each runtime
 | [`did-policy`](extensions/did-policy/) | `HolderIdentifier` policy constraint — access control on a counterparty's `credentialSubject.holderIdentifier` claim (this dataspace's equivalent of the Tractus-X BPN/BPNL policy). | [README](extensions/did-policy/README.md) |
 | [`dsp-bearer-token-compat`](extensions/dsp-bearer-token-compat/) | Restores acceptance of non-`Bearer`-prefixed DSP tokens, for interop with older Tractus-X EDC connectors. | [docs/dsp-bearer-token-compat.md](../docs/dsp-bearer-token-compat.md) |
 | [`contract-negotiation-scope-compat`](extensions/contract-negotiation-scope-compat/) | Translates the Tractus-X `org.eclipse.tractusx.vc.type` scope alias to the upstream EDC scope, for interop during contract negotiation. | [docs/contract-negotiation-scope-compat.md](../docs/contract-negotiation-scope-compat.md) |
-| [`mtls-client-cert`](extensions/mtls-client-cert/) | Provides an `OkHttpClient` configured for mutual TLS (mTLS) on all outbound connections, replacing the runtime's default HTTP client. | [README](extensions/mtls-client-cert/README.md) |
+| [`mtls-client-cert`](extensions/mtls-client-cert/) | Provides an `OkHttpClient` configured for mutual TLS (mTLS) on all outbound connections, replacing the runtime's default HTTP client. **Currently inactive:** not referenced via `runtimeOnly(...)` by any runtime, so it is not loaded at runtime. Experimental. | [README](extensions/mtls-client-cert/README.md) |
 | [`request-body-capture`](extensions/request-body-capture/) | Captures HTTP request bodies as OpenTelemetry span attributes, for debugging in Jaeger. | — |
 | [`superuser-seed`](extensions/superuser-seed/) | Seeds a "super-user" participant into the Identity Hub on startup. | [README](extensions/superuser-seed/README.md) |
 

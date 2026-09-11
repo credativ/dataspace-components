@@ -32,6 +32,10 @@ When `KEYSTORE_PATH` is not set the extension is a **no-op** — a plain `OkHttp
 
 ## Usage
 
+> **Note:** This extension is **not currently wired into any runtime** in this repository — no
+> `build.gradle.kts` references it via `runtimeOnly(...)`. It is experimental. The steps below
+> describe how to enable it.
+
 Add the module as a `runtimeOnly` dependency in your connector's `build.gradle.kts`:
 
 ```kotlin

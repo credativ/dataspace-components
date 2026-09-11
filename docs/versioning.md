@@ -173,10 +173,12 @@ internal building blocks the charts pin.
 
 Each `Chart.yaml` declares:
 
-| Field | Meaning | Current value |
-|---|---|---|
-| `version` | The chart version, set in lockstep with the release version | `0.1.0` |
-| `appVersion` | The packaged application's own product version. The upstream Eclipse EDC version (currently `0.14.1`) is a metadatum kept in a comment next to the field | `0.1.0` |
+| Field | Meaning |
+|---|---|
+| `version` | The chart version, set in lockstep with the release version |
+| `appVersion` | The packaged application's own product version. The upstream Eclipse EDC version is a metadatum kept in a comment next to the field |
+
+For the current values, see each chart's `Chart.yaml` (they are the single source of truth).
 
 Container image tags are set explicitly in `values.yaml` (defaulting to the moving `main`
 tag), so `appVersion` is informational and no longer the image-tag default. Templates
