@@ -57,8 +57,8 @@ GROUPS = [
         "shared_source": True,
     },
     {
-        "name": "Dashboard",
-        "images": ["edc-dashboard"],
+        "name": "Dashboards",
+        "images": ["edc-dashboard", "issuer-dashboard"],
         "shared_source": False,
     },
     {
