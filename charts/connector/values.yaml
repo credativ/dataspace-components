@@ -37,7 +37,7 @@ image:
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   # tag: "f83b2e12"
-  tag: "main"
+  tag: "0.1.0-preview-1"
 
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
@@ -294,7 +294,7 @@ identityHub:
     pullPolicy: IfNotPresent
     # Overrides the image tag whose default is the chart appVersion.
     # tag: "9cf99f78"
-    tag: "main"
+    tag: "0.1.0-preview-1"
 
   superuserKey: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=
   didWebUseHttps: true
@@ -492,7 +492,7 @@ edcDashboard:
     # tag: "f98174e6"
     # tag: "18151e5d" # enhanced error handling
     # tag: "25b614c0"
-    tag: "main"
+    tag: "0.1.0-preview-1"
 
   replicaCount: 1
 
@@ -619,7 +619,7 @@ participantSeeder:
     repository: ghcr.io/credativ/dataspace-components/participant-seeder
     pullPolicy: IfNotPresent
     # "main" tracks the latest build; pin a snapshot or release tag to override.
-    tag: "main"
+    tag: "0.1.0-preview-1"
 
   # PEM content of an additional CA certificate the seeder script should trust,
   # on top of its normal system CA bundle (added via ssl.load_verify_locations,
