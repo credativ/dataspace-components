@@ -31,6 +31,7 @@ images:
   identity-hub:       { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }  # same tag: one build
   issuerservice:      { source: 20260909T143012Z-main-1a2b3c4d, target: 0.1.0 }
   edc-dashboard:      { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
+  issuer-dashboard:   { source: 20260909T141500Z-main-5e6f7a8b, target: 0.1.0 }
   issuer-seeder:      { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
   participant-seeder: { source: 20260909T142000Z-main-9c0d1e2f, target: 0.1.0 }
 
@@ -64,6 +65,7 @@ never touch chart internals:
 | `participant-seeder` | `charts/connector/values.yaml` | `.participantSeeder.image.tag` |
 | `issuerservice` | `charts/dataspace-core/values.yaml` | `.image.tag` |
 | `issuer-seeder` | `charts/dataspace-core/values.yaml` | `.issuerSeeder.image.tag` |
+| `issuer-dashboard` | `charts/dataspace-core/values.yaml` | `.issuerDashboard.image.tag` |
 
 > The three Java images (`connector`, `identity-hub`, `issuerservice`) are built
 > together from one commit and must share a `source` snapshot tag
