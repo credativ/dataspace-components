@@ -27,7 +27,7 @@ image:
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   # tag: "132bf034"
-  tag: "0.1.0-preview-1"
+  tag: "0.1.0-preview-2"
 
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
@@ -267,7 +267,7 @@ issuerSeeder:
     repository: ghcr.io/credativ/dataspace-components/issuer-seeder
     pullPolicy: IfNotPresent
     # "main" tracks the latest build; pin a snapshot or release tag to override.
-    tag: "0.1.0-preview-1"
+    tag: "0.1.0-preview-2"
 
   # Overrides the ISSUER_DOMAIN host the seeder targets, which otherwise derives
   # from ingress.hostname. Set to an in-cluster Service host:port when bypassing
@@ -344,7 +344,7 @@ issuerDashboard:
     repository: ghcr.io/credativ/dataspace-components/issuer-dashboard
     pullPolicy: IfNotPresent
     # "main" tracks the latest build; pin a snapshot or release tag to override.
-    tag: "0.1.0-preview-1"
+    tag: "0.1.0-preview-2"
 
   replicaCount: 1
 
