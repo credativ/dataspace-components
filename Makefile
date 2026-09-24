@@ -103,7 +103,12 @@ ifeq ($(INGRESS_MODE),public)
 # can't parse, so the CA never gets imported into the JVM truststore. This
 # broke did:web resolution with a PKIX path building error even though the
 # customCaCertificates plumbing itself is otherwise correct end-to-end.
-CORE_INGRESS_SET := --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set-file issuerservice.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file issuerSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem
+# The issuer dashboard shares the same public hostname as the issuer service,
+# so its Ingress must use the same shared TLS cert. Without this, its Ingress
+# falls back to the default "<host>-tls" secret (which is never created) and
+# ingress-nginx serves its self-signed fake certificate for the shared host -
+# breaking the issuer seeder's TLS verification against that hostname.
+CORE_INGRESS_SET := --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set issuerDashboard.ingress.tls=true --set issuerDashboard.ingress.tlsCertificate=$(TLS_SECRET_NAME) --set-file issuerservice.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file issuerSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem
 # global.customCaCertificates (not identityHub.customCaCertificates) so the
 # EDC connector pod itself also trusts the CA, not just its Identity Hub -
 # each per-component *.customCaCertificates falls back to this global map
