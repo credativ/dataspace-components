@@ -325,9 +325,9 @@ charts-lint: charts-repos charts-deps ct-lint charts-required-values charts-unit
 charts-repos: check-docker
 	docker volume create $(CT_CACHE_VOLUME) >/dev/null
 	$(CT_RUN) sh -c "\
-		helm repo add hashicorp https://helm.releases.hashicorp.com >/dev/null 2>&1 || true; \
+		helm repo add openbao https://openbao.github.io/openbao-helm >/dev/null 2>&1 || true; \
 		helm repo add jaegertracing https://jaegertracing.github.io/helm-charts >/dev/null 2>&1 || true; \
-		helm repo update hashicorp jaegertracing"
+		helm repo update openbao jaegertracing"
 
 charts-deps: charts-repos
 	$(CT_RUN) sh -c "helm dependency update charts/connector && helm dependency update charts/dataspace-core"
@@ -494,7 +494,7 @@ helm-test-connector: deploy-connector
 # participant-a above but into its own release/namespace/hostname. No
 # edcDashboard/dashboard (edcDashboard.enabled=false) - not needed for the
 # asset-exchange test and the single-node kind cluster is already tight on
-# CPU with two full connector+identity-hub+vault stacks running (see the
+# CPU with two full connector+identity-hub+openbao stacks running (see the
 # "Resource note" in docs/local-testing.md).
 deploy-connector-b: charts-deps cluster-prereqs deploy-core
 	helm upgrade --install $(EDC_RELEASE_B) charts/connector \

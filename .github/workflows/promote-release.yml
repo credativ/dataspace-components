@@ -120,7 +120,7 @@ jobs:
 
       - uses: azure/setup-helm@v4
 
-      - run: helm repo add hashicorp https://helm.releases.hashicorp.com
+      - run: helm repo add openbao https://openbao.github.io/openbao-helm
       - run: helm repo add jaegertracing https://jaegertracing.github.io/helm-charts
 
       - name: Validate Chart.yaml version matches the release

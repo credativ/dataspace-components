@@ -294,8 +294,8 @@ export function CreateAssetPage() {
               />
               <TextInput label="Client ID" {...form.getInputProps('clientId')} />
               <TextInput
-                label="Client secret key name (Vault)"
-                description="Vault key name — the EDC reads the actual secret from its Vault using this key"
+                label="Client secret key name (OpenBao)"
+                description="OpenBao key name — the EDC reads the actual secret from its OpenBao using this key"
                 {...form.getInputProps('clientSecretKey')}
               />
             </Stack>

@@ -26,7 +26,7 @@ jobs:
           python-version: '3.x'
       - name: Add chart repos
         run: |
-          helm repo add hashicorp https://helm.releases.hashicorp.com
+          helm repo add openbao https://openbao.github.io/openbao-helm
           helm repo add jaegertracing https://jaegertracing.github.io/helm-charts
       # Build dependencies for every chart up front. `ct lint` only builds deps
       # for the charts it detects as changed, so a push that touches only one

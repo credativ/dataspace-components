@@ -14,7 +14,7 @@ This chart deploys all services needed for one participant to operate in an EDC-
 | **EDC Connector** | Eclipse Dataspace Connector handling data transfer and policy negotiation |
 | **Identity Hub** | Manages participant identity, Verifiable Credentials, and DID document |
 | **PostgreSQL** | CloudNative-PG cluster shared by the Identity Hub and the EDC Dashboard |
-| **HashiCorp Vault** | Secret store per participant; auto-initialized via `postStart` hook |
+| **OpenBao** | Secret store per participant; auto-initialized via `postStart` hook |
 | **EDC Dashboard** | *(optional)* Web UI for managing the connector **and** the Identity Hub (participants, credentials, DID documents). Uses the shared CloudNative-PG cluster |
 | **Participant Seeder** | *(optional)* CLI Job that seeds participant credential requests into the Identity Hub (the former seeder web UI is now part of the EDC Dashboard) |
 | **Jaeger** | *(optional)* All-in-one distributed tracing backend |
@@ -62,7 +62,7 @@ placeholder defaults, while the identity values are derived automatically from
 | `edc.issuerID` | DID of the trusted issuer. Derived from `participent_id` if empty |
 | `edc.stsTokenURL` | STS token endpoint URL. Derived from the Identity Hub hostname if empty |
 | `edc.oauthClientID` | OAuth2 client ID. Derived from `participent_id` if empty |
-| `edc.oauthClientSecretAlias` | Vault alias of the OAuth2 client secret. Derived from `participent_id` if empty |
+| `edc.oauthClientSecretAlias` | OpenBao alias of the OAuth2 client secret. Derived from `participent_id` if empty |
 
 ### Identity Hub
 
@@ -83,7 +83,7 @@ placeholder defaults, while the identity values are derived automatically from
 | `edc.issuerID` | `""` | Trusted issuer DID. Derived from `participent_id` if empty |
 | `edc.stsTokenURL` | `""` | STS token URL. Derived from the Identity Hub hostname if empty |
 | `edc.oauthClientID` | `""` | OAuth2 client ID. Derived from `participent_id` if empty |
-| `edc.oauthClientSecretAlias` | `""` | Vault alias for OAuth2 secret. Derived from `participent_id` if empty |
+| `edc.oauthClientSecretAlias` | `""` | OpenBao alias for OAuth2 secret. Derived from `participent_id` if empty |
 | `edc.trustedIssuers` | `did:web:issuer:path` | Comma-separated trusted issuer list |
 | `edc.customCaCertificates` | `{}` | Additional CA certificates (filename → PEM) |
 | `edc.clientCertificate.data` | `""` | PKCS12 client cert for mTLS outbound (base64) |
@@ -143,26 +143,26 @@ placeholder defaults, while the identity values are derived automatically from
 | `database.instances` | `1` | Number of PostgreSQL replicas |
 | `database.storage.size` | `10Gi` | PVC size per instance |
 
-### Vault
+### OpenBao
 
-Vault is initialized automatically via a `postStart` lifecycle hook. On first start, the hook initializes Vault, generates an application token, and writes all credentials to the `<release>-vault-credentials` Secret. On subsequent restarts, the hook reads the unseal key from that Secret and unseals Vault automatically.
+OpenBao is initialized automatically via a `postStart` lifecycle hook. On first start, the hook initializes OpenBao, generates an application token, and writes all credentials to the `<release>-openbao-credentials` Secret. On subsequent restarts, the hook reads the unseal key from that Secret and unseals OpenBao automatically.
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `vault.server.extraEnvironmentVars.VAULT_AUTO_UNSEAL` | `true` | Automatically unseal Vault on restart using stored credentials |
-| `vault.server.extraEnvironmentVars.VAULT_INIT_SECRET_NAME` | *(derived)* | Override the auto-derived Secret name (default: `<release>-vault-credentials`) |
+| `openbao.server.extraEnvironmentVars.BAO_AUTO_UNSEAL` | `true` | Automatically unseal OpenBao on restart using stored credentials |
+| `openbao.server.extraEnvironmentVars.BAO_INIT_SECRET_NAME` | *(derived)* | Override the auto-derived Secret name (default: `<release>-openbao-credentials`) |
 
-Retrieve Vault credentials after installation:
+Retrieve OpenBao credentials after installation:
 
 ```bash
 # Unseal key and root token
-kubectl get secret -n <namespace> <release>-vault-credentials \
+kubectl get secret -n <namespace> <release>-openbao-credentials \
   -o jsonpath='{.data.unseal-key}' | base64 -d && echo
-kubectl get secret -n <namespace> <release>-vault-credentials \
+kubectl get secret -n <namespace> <release>-openbao-credentials \
   -o jsonpath='{.data.root-token}' | base64 -d && echo
 
 # Application token (used by EDC Connector and Identity Hub)
-kubectl get secret -n <namespace> <release>-vault-credentials \
+kubectl get secret -n <namespace> <release>-openbao-credentials \
   -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d && echo
 ```
 
@@ -322,22 +322,22 @@ After deployment, seed the participant's credentials and keys into the Identity 
 
 ### From versions using `edc.vaultToken` / `identityHub.vaultToken`
 
-The Vault token is no longer configured via `values.yaml`. It is generated automatically on
-first start and stored in the `<release>-vault-credentials` Secret under the key
+The OpenBao token is no longer configured via `values.yaml`. It is generated automatically on
+first start and stored in the `<release>-openbao-credentials` Secret under the key
 `EDC_VAULT_HASHICORP_TOKEN`.
 
 Before running `helm upgrade`, create the new Secret with the existing token:
 
 ```bash
-OLD_TOKEN=$(kubectl get secret vault-token -n <namespace> \
+OLD_TOKEN=$(kubectl get secret openbao-token -n <namespace> \
   -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d)
 
-kubectl create secret generic <release>-vault-credentials -n <namespace> \
+kubectl create secret generic <release>-openbao-credentials -n <namespace> \
   --from-literal=EDC_VAULT_HASHICORP_TOKEN="${OLD_TOKEN}"
 ```
 
-After a successful upgrade, the `vault-token` Secret is no longer used and can be removed:
+After a successful upgrade, the `openbao-token` Secret is no longer used and can be removed:
 
 ```bash
-kubectl delete secret vault-token -n <namespace>
+kubectl delete secret openbao-token -n <namespace>
 ```

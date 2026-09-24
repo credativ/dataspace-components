@@ -1,2 +1,0 @@
-{{- /* vault-token.yaml removed: token is now generated on-the-fly by the Vault postStart hook
-   and stored in the vault-init-credentials Secret under key EDC_VAULT_HASHICORP_TOKEN. */ -}}

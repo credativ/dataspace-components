@@ -17,7 +17,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     return { status: 200, data: await getSettings(), message: 'Settings saved successfully.' };
   });
 
-  // Probe the BaSyx connection with the supplied URLs (secret comes from the vault).
+  // Probe the BaSyx connection with the supplied URLs (secret comes from OpenBao).
   app.post('/settings/basyx/verify', async (req, reply) => {
     const body = parseOr400(verifyBasyxSchema, req.body, reply);
     if (!body) return;

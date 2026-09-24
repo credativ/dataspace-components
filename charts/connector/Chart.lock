@@ -2,11 +2,11 @@ dependencies:
 - name: common
   repository: file://../common
   version: 0.1.0
-- name: vault
-  repository: https://helm.releases.hashicorp.com
-  version: 0.31.0
+- name: openbao
+  repository: https://openbao.github.io/openbao-helm
+  version: 0.29.4
 - name: jaeger
   repository: https://jaegertracing.github.io/helm-charts
   version: 4.7.0
-digest: sha256:e40ca4b60839bbc2955df1dfa90b09d7501ad595303916dc1a683ad919702276
-generated: "2026-05-01T10:39:19.29902+02:00"
+digest: sha256:7f7f5e3d996467ca3b69bcd08f8ffe02ae31293505428ac442e89cd58868a694
+generated: "2026-09-17T10:58:34.780412+02:00"

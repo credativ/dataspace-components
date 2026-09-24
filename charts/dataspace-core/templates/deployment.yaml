@@ -72,7 +72,7 @@ spec:
             - name: EDC_VAULT_HASHICORP_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "dataspace-core.vaultInitSecretName" . }}
+                  name: {{ include "dataspace-core.openbaoInitSecretName" . }}
                   key: EDC_VAULT_HASHICORP_TOKEN
           {{- if .Values.opentelemetry.enabled }}
             - name: OTEL_SERVICE_NAME

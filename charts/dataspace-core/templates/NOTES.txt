@@ -43,23 +43,23 @@
    kubectl get deploy -n {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "dataspace-core-issuer-dashboard.name" . }}"
 {{- end }}
 
-# Vault is initialized automatically via the postStart lifecycle hook.
-# The unseal key and root token are printed once to the Vault container logs:
-kubectl logs -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0
+# OpenBao is initialized automatically via the postStart lifecycle hook.
+# The unseal key and root token are printed once to the OpenBao container logs:
+kubectl logs -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0
 
-# If Vault needs manual re-initialization (e.g. after data loss), run:
-#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault operator init -key-shares=1 -key-threshold=1
-#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault operator unseal <UNSEAL_KEY>
+# If OpenBao needs manual re-initialization (e.g. after data loss), run:
+#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0 -- bao operator init -key-shares=1 -key-threshold=1
+#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0 -- bao operator unseal <UNSEAL_KEY>
 
-# Check Vault status:
-kubectl exec -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault status
+# Check OpenBao status:
+kubectl exec -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0 -- bao status
 
-# Vault Init-Credentials (Unseal Key + Root Token):
-kubectl get secret -n {{ .Release.Namespace }} {{ include "dataspace-core.vaultInitSecretName" . }} \
+# OpenBao Init-Credentials (Unseal Key + Root Token):
+kubectl get secret -n {{ .Release.Namespace }} {{ include "dataspace-core.openbaoInitSecretName" . }} \
   -o jsonpath='{.data.unseal-key}' | base64 -d && echo
-kubectl get secret -n {{ .Release.Namespace }} {{ include "dataspace-core.vaultInitSecretName" . }} \
+kubectl get secret -n {{ .Release.Namespace }} {{ include "dataspace-core.openbaoInitSecretName" . }} \
   -o jsonpath='{.data.root-token}' | base64 -d && echo
 
 # Application token (used by the Issuer Service):
-kubectl get secret -n {{ .Release.Namespace }} {{ include "dataspace-core.vaultInitSecretName" . }} \
+kubectl get secret -n {{ .Release.Namespace }} {{ include "dataspace-core.openbaoInitSecretName" . }} \
   -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d && echo
