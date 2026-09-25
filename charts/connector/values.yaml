@@ -23,9 +23,9 @@ global:
   #     noProxy: "localhost,127.0.0.1,*.cluster.local,*.svc"
   proxySettings: {}
 
-# Name of the K8s Secret holding the predefined vault token.
+# Name of the K8s Secret holding the predefined OpenBao token.
 # Override if multiple releases are deployed in the same namespace.
-vaultTokenSecretName: vault-token
+openbaoTokenSecretName: openbao-token
 
 # This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
 replicaCount: 1
@@ -517,7 +517,7 @@ edcDashboard:
     authUrl: ""
     # OAuth2 client ID used by the EDC connector for BaSyx access
     clientId: ""
-    # Vault key name the EDC connector uses to look up the actual client secret
+    # OpenBao secret key name the EDC connector uses to look up the actual client secret
     clientSecretKeyName: ""
     # Actual client secret used by the dashboard to query BaSyx (never stored in DB)
     clientSecret: ""
@@ -669,7 +669,7 @@ participantSeeder:
   tolerations: []
   affinity: {}
 
-vault:
+openbao:
   injector:
     enabled: false
   server:
@@ -685,23 +685,23 @@ vault:
       exec 1> /proc/1/fd/1
       exec 2> /proc/1/fd/2
 
-      # Derive Secret name from StatefulSet pod hostname (<release>-vault-0).
-      # Override by setting vault.server.extraEnvironmentVars.VAULT_INIT_SECRET_NAME.
-      VAULT_INIT_SECRET_NAME="${VAULT_INIT_SECRET_NAME:-${HOSTNAME%-vault-0}-vault-credentials}"
+      # Derive Secret name from StatefulSet pod hostname (<release>-openbao-0).
+      # Override by setting openbao.server.extraEnvironmentVars.BAO_INIT_SECRET_NAME.
+      BAO_INIT_SECRET_NAME="${BAO_INIT_SECRET_NAME:-${HOSTNAME%-openbao-0}-openbao-credentials}"
 
-      export VAULT_ADDR=http://127.0.0.1:8200
+      export BAO_ADDR=http://127.0.0.1:8200
 
-      echo "Waiting for Vault to be ready..."
-      until vault status 2>&1 | grep -q "^Initialized"; do
+      echo "Waiting for OpenBao to be ready..."
+      until bao status 2>&1 | grep -q "^Initialized"; do
         sleep 2
       done
 
-      INITIALIZED=$(vault status 2>/dev/null | awk '/^Initialized/{print $2}' || true)
-      SEALED=$(vault status 2>/dev/null | awk '/^Sealed/{print $2}' || true)
-      echo "Vault state: initialized=${INITIALIZED} sealed=${SEALED}"
+      INITIALIZED=$(bao status 2>/dev/null | awk '/^Initialized/{print $2}' || true)
+      SEALED=$(bao status 2>/dev/null | awk '/^Sealed/{print $2}' || true)
+      echo "OpenBao state: initialized=${INITIALIZED} sealed=${SEALED}"
 
       if [ "$INITIALIZED" = "true" ] && [ "$SEALED" = "false" ]; then
-        echo "Vault already initialized and unsealed — nothing to do"
+        echo "OpenBao already initialized and unsealed — nothing to do"
         exit 0
       fi
 
@@ -709,55 +709,55 @@ vault:
       NAMESPACE=$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace)
 
       if [ "$INITIALIZED" = "true" ] && [ "$SEALED" = "true" ]; then
-        if [ "${VAULT_AUTO_UNSEAL}" != "true" ]; then
-          echo "Vault is sealed. Set VAULT_AUTO_UNSEAL=true to enable automatic unsealing."
+        if [ "${BAO_AUTO_UNSEAL}" != "true" ]; then
+          echo "OpenBao is sealed. Set BAO_AUTO_UNSEAL=true to enable automatic unsealing."
           exit 0
         fi
-        echo "Vault sealed — reading unseal key from Secret ${VAULT_INIT_SECRET_NAME}..."
+        echo "OpenBao sealed — reading unseal key from Secret ${BAO_INIT_SECRET_NAME}..."
         SECRET_RESPONSE=$(wget -q --no-check-certificate \
           --header="Authorization: Bearer ${KUBE_TOKEN}" \
           -O - \
-          "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets/${VAULT_INIT_SECRET_NAME}")
+          "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets/${BAO_INIT_SECRET_NAME}")
         UNSEAL_KEY_B64=$(printf '%s' "${SECRET_RESPONSE}" | grep -o '"unseal-key" *: *"[^"]*"' | grep -o '"[^"]*"$' | tr -d '"')
         if [ -z "${UNSEAL_KEY_B64}" ]; then
-          echo "ERROR: Could not retrieve unseal key from Secret ${VAULT_INIT_SECRET_NAME}"
+          echo "ERROR: Could not retrieve unseal key from Secret ${BAO_INIT_SECRET_NAME}"
           echo "API response: ${SECRET_RESPONSE}"
           exit 1
         fi
-        vault operator unseal "$(printf '%s' "${UNSEAL_KEY_B64}" | base64 -d)"
-        echo "Vault unsealed"
+        bao operator unseal "$(printf '%s' "${UNSEAL_KEY_B64}" | base64 -d)"
+        echo "OpenBao unsealed"
         exit 0
       fi
 
       # Not initialized — perform full initialization
-      echo "Initializing Vault..."
+      echo "Initializing OpenBao..."
       TMP=$(mktemp -d)
-      vault operator init -key-shares=1 -key-threshold=1 > "${TMP}/vault-init.txt"
-      awk '/Unseal Key/{print $4}' "${TMP}/vault-init.txt" > "${TMP}/vault-unseal-key.txt"
-      awk '/Initial Root Token/{print $4}' "${TMP}/vault-init.txt" > "${TMP}/vault-root-token.txt"
-      vault operator unseal "$(cat "${TMP}/vault-unseal-key.txt")"
+      bao operator init -key-shares=1 -key-threshold=1 > "${TMP}/init.txt"
+      awk '/Unseal Key/{print $4}' "${TMP}/init.txt" > "${TMP}/unseal-key.txt"
+      awk '/Initial Root Token/{print $4}' "${TMP}/init.txt" > "${TMP}/root-token.txt"
+      bao operator unseal "$(cat "${TMP}/unseal-key.txt")"
 
-      vault login "$(cat "${TMP}/vault-root-token.txt")"
+      bao login "$(cat "${TMP}/root-token.txt")"
 
       echo "Enable kv secret store"
-      vault secrets enable -path=secret kv
+      bao secrets enable -path=secret kv
 
       echo "Create application token"
-      APP_TOKEN=$(vault token create -policy=root -display-name=issuerservice -field=token)
+      APP_TOKEN=$(bao token create -policy=root -display-name=issuerservice -field=token)
 
-      echo "Writing vault init credentials to Secret ${VAULT_INIT_SECRET_NAME}..."
+      echo "Writing OpenBao init credentials to Secret ${BAO_INIT_SECRET_NAME}..."
       # Delete existing Secret first to handle re-installation cleanly
       wget -q --no-check-certificate \
         --method=DELETE \
         --header="Authorization: Bearer ${KUBE_TOKEN}" \
         -O /dev/null \
-        "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets/${VAULT_INIT_SECRET_NAME}" 2>/dev/null || true
+        "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets/${BAO_INIT_SECRET_NAME}" 2>/dev/null || true
 
       BODY=$(printf \
         '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"%s","namespace":"%s"},"type":"Opaque","stringData":{"unseal-key":"%s","root-token":"%s","EDC_VAULT_HASHICORP_TOKEN":"%s"}}' \
-        "${VAULT_INIT_SECRET_NAME}" "${NAMESPACE}" \
-        "$(tr -d '\n' < "${TMP}/vault-unseal-key.txt")" \
-        "$(tr -d '\n' < "${TMP}/vault-root-token.txt")" \
+        "${BAO_INIT_SECRET_NAME}" "${NAMESPACE}" \
+        "$(tr -d '\n' < "${TMP}/unseal-key.txt")" \
+        "$(tr -d '\n' < "${TMP}/root-token.txt")" \
         "${APP_TOKEN}")
 
       if wget -q --no-check-certificate \
@@ -766,18 +766,18 @@ vault:
           --post-data="${BODY}" \
           -O /dev/null \
           "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets"; then
-        echo "Vault init credentials saved to Secret ${VAULT_INIT_SECRET_NAME}"
+        echo "OpenBao init credentials saved to Secret ${BAO_INIT_SECRET_NAME}"
       else
-        echo "WARNING: Could not write Vault init Secret"
+        echo "WARNING: Could not write OpenBao init Secret"
       fi
     extraEnvironmentVars:
-      # Set to "true" to automatically unseal Vault on restart using stored init credentials.
-      # Requires the <release>-vault-credentials Secret to exist (created on first initialization).
+      # Set to "true" to automatically unseal OpenBao on restart using stored init credentials.
+      # Requires the <release>-openbao-credentials Secret to exist (created on first initialization).
       # Intended for development and testing environments only.
-      VAULT_AUTO_UNSEAL: "true"
-      # Override the auto-derived init credentials Secret name (default: <release>-vault-credentials).
+      BAO_AUTO_UNSEAL: "true"
+      # Override the auto-derived init credentials Secret name (default: <release>-openbao-credentials).
       # Only set this if you need a custom name.
-      # VAULT_INIT_SECRET_NAME: ""
+      # BAO_INIT_SECRET_NAME: ""
 
 # OpenTelemetry configuration for distributed tracing (Jaeger) and metrics (Prometheus).
 # The OTEL Java agent is injected at JVM startup via JVM_ARGS_EXTRA in the container image.

@@ -103,7 +103,12 @@ ifeq ($(INGRESS_MODE),public)
 # can't parse, so the CA never gets imported into the JVM truststore. This
 # broke did:web resolution with a PKIX path building error even though the
 # customCaCertificates plumbing itself is otherwise correct end-to-end.
-CORE_INGRESS_SET := --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set-file issuerservice.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file issuerSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem
+# The issuer dashboard shares the same public hostname as the issuer service,
+# so its Ingress must use the same shared TLS cert. Without this, its Ingress
+# falls back to the default "<host>-tls" secret (which is never created) and
+# ingress-nginx serves its self-signed fake certificate for the shared host -
+# breaking the issuer seeder's TLS verification against that hostname.
+CORE_INGRESS_SET := --set ingress.tls=true --set ingress.className=nginx --set ingress.tlsCertificate=$(TLS_SECRET_NAME) --set issuerDashboard.ingress.tls=true --set issuerDashboard.ingress.tlsCertificate=$(TLS_SECRET_NAME) --set-file issuerservice.customCaCertificates.e2e-ca\\.pem=$(CERT_DIR)/ca.pem --set-file issuerSeeder.trustedCaCertPem=$(CERT_DIR)/ca.pem
 # global.customCaCertificates (not identityHub.customCaCertificates) so the
 # EDC connector pod itself also trusts the CA, not just its Identity Hub -
 # each per-component *.customCaCertificates falls back to this global map
@@ -325,9 +330,9 @@ charts-lint: charts-repos charts-deps ct-lint charts-required-values charts-unit
 charts-repos: check-docker
 	docker volume create $(CT_CACHE_VOLUME) >/dev/null
 	$(CT_RUN) sh -c "\
-		helm repo add hashicorp https://helm.releases.hashicorp.com >/dev/null 2>&1 || true; \
+		helm repo add openbao https://openbao.github.io/openbao-helm >/dev/null 2>&1 || true; \
 		helm repo add jaegertracing https://jaegertracing.github.io/helm-charts >/dev/null 2>&1 || true; \
-		helm repo update hashicorp jaegertracing"
+		helm repo update openbao jaegertracing"
 
 charts-deps: charts-repos
 	$(CT_RUN) sh -c "helm dependency update charts/connector && helm dependency update charts/dataspace-core"
@@ -494,7 +499,7 @@ helm-test-connector: deploy-connector
 # participant-a above but into its own release/namespace/hostname. No
 # edcDashboard/dashboard (edcDashboard.enabled=false) - not needed for the
 # asset-exchange test and the single-node kind cluster is already tight on
-# CPU with two full connector+identity-hub+vault stacks running (see the
+# CPU with two full connector+identity-hub+openbao stacks running (see the
 # "Resource note" in docs/local-testing.md).
 deploy-connector-b: charts-deps cluster-prereqs deploy-core
 	helm upgrade --install $(EDC_RELEASE_B) charts/connector \

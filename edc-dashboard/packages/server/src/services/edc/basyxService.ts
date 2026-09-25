@@ -68,7 +68,7 @@ export async function verifyBaSyxConnection(input: {
       steps.push({
         name: 'OAuth2 token',
         ok: false,
-        detail: `No client secret available in the vault (key "${env.basyxClientSecretKeyName || 'unset'}"). Configure the secret before verifying a secured BaSyx.`,
+        detail: `No client secret available in OpenBao (key "${env.basyxClientSecretKeyName || 'unset'}"). Configure the secret before verifying a secured BaSyx.`,
       });
       return { ok: false, steps };
     }

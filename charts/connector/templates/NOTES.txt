@@ -46,23 +46,23 @@
    kubectl get job -n {{ .Release.Namespace }} -l "app.kubernetes.io/instance={{ .Release.Name }}"
 {{- end }}
 
-# Vault is initialized automatically via the postStart lifecycle hook.
+# OpenBao is initialized automatically via the postStart lifecycle hook.
 # Check initialization logs:
-kubectl logs -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0
+kubectl logs -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0
 
-# If Vault needs manual re-initialization (e.g. after data loss), run:
-#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault operator init -key-shares=1 -key-threshold=1
-#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault operator unseal <UNSEAL_KEY>
+# If OpenBao needs manual re-initialization (e.g. after data loss), run:
+#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0 -- bao operator init -key-shares=1 -key-threshold=1
+#   kubectl exec -it -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0 -- bao operator unseal <UNSEAL_KEY>
 
-# Vault status:
-kubectl exec -n {{ .Release.Namespace }} {{ .Release.Name }}-vault-0 -- vault status
+# OpenBao status:
+kubectl exec -n {{ .Release.Namespace }} {{ .Release.Name }}-openbao-0 -- bao status
 
-# Retrieve Vault credentials (available after first start):
-kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.vaultInitSecretName" . }} \
+# Retrieve OpenBao credentials (available after first start):
+kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.openbaoInitSecretName" . }} \
   -o jsonpath='{.data.unseal-key}' | base64 -d && echo
-kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.vaultInitSecretName" . }} \
+kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.openbaoInitSecretName" . }} \
   -o jsonpath='{.data.root-token}' | base64 -d && echo
 
-# Application token (used by the EDC connector to access Vault):
-kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.vaultInitSecretName" . }} \
+# Application token (used by the EDC connector to access OpenBao):
+kubectl get secret -n {{ .Release.Namespace }} {{ include "edc-connector.openbaoInitSecretName" . }} \
   -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d && echo

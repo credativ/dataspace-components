@@ -36,6 +36,6 @@
 2. STS Token Endpoint:
    {{ include "edc-connector.stsTokenURL" . }}
 
-# Vault is initialized automatically via the postStart lifecycle hook on the shared Vault pod.
-# Vault credentials are stored in Secret {{ include "edc-connector.vaultInitSecretName" . }} (namespace {{ .Release.Namespace }}).
+# OpenBao is initialized automatically via the postStart lifecycle hook on the shared OpenBao pod.
+# OpenBao credentials are stored in Secret {{ include "edc-connector.openbaoInitSecretName" . }} (namespace {{ .Release.Namespace }}).
 # See the edc-connector NOTES for credential retrieval commands.

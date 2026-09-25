@@ -73,7 +73,7 @@ export function SettingsPage() {
           <TextInput label="BaSyx server URL" {...form.getInputProps('basyxServerUrl')} />
           <TextInput label="OAuth2 token URL" {...form.getInputProps('basyxAuthUrl')} />
           <TextInput label="Client ID" {...form.getInputProps('basyxClientId')} />
-          <TextInput label="Client secret key name (vault)" {...form.getInputProps('basyxClientSecretKeyName')} />
+          <TextInput label="Client secret key name (OpenBao)" {...form.getInputProps('basyxClientSecretKeyName')} />
           <Group justify="flex-end">
             <Button
               variant="light"

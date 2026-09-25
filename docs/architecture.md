@@ -42,9 +42,9 @@ graph TB
         subgraph IHP_box["Identity Hub (Ports 7080–7084)"]
             IHP["Eclipse EDC<br/>Identity Hub"]
             IHP_ext["Extensions:<br/>· superuser-seed<br/>· did-example-resolver<br/>· request-body-capture<br/>· contract-negotiation-scope-compat"]
-            VaultP[("HashiCorp Vault<br/>(keys & secrets)")]
+            OpenBaoP[("OpenBao<br/>(keys & secrets)")]
             IHP --- IHP_ext
-            IHP --- VaultP
+            IHP --- OpenBaoP
         end
         PC --- IHP
     end
@@ -58,9 +58,9 @@ graph TB
         subgraph IHC_box["Identity Hub (Ports 7080–7084 · separate namespace)"]
             IHC["Eclipse EDC<br/>Identity Hub"]
             IHC_ext["Extensions:<br/>· superuser-seed<br/>· did-example-resolver<br/>· request-body-capture<br/>· contract-negotiation-scope-compat"]
-            VaultC[("HashiCorp Vault<br/>(keys & secrets)")]
+            OpenBaoC[("OpenBao<br/>(keys & secrets)")]
             IHC --- IHC_ext
-            IHC --- VaultC
+            IHC --- OpenBaoC
         end
         CC --- IHC
     end
@@ -196,7 +196,7 @@ sequenceDiagram
 
     PS->>IH: POST /api/identity/v1alpha/participants<br/>(DID, keys)
     ISS->>IH: POST VC (MembershipCredential)<br/>signed by did:web:dataspace-issuer
-    IH->>IH: Store VC in credential store<br/>(backed by HashiCorp Vault)
+    IH->>IH: Store VC in credential store<br/>(backed by OpenBao)
 
     Note over PC,CC: Step 3 — Policy Evaluation during Negotiation
 
@@ -238,11 +238,11 @@ graph TB
             ISS_svc["Service (ClusterIP)"]
             ISS_ing["Ingress<br/>(did:web endpoint)"]
             ISS_pg["PostgreSQL Cluster<br/>(CloudNativePG)"]
-            ISS_vault["HashiCorp Vault<br/>(issuer keys)"]
+            ISS_openbao["OpenBao<br/>(issuer keys)"]
             ISS_pod --- ISS_svc
             ISS_svc --- ISS_ing
             ISS_pod --- ISS_pg
-            ISS_pod --- ISS_vault
+            ISS_pod --- ISS_openbao
             CNPG -.->|"manages"| ISS_pg
         end
 
@@ -263,14 +263,14 @@ graph TB
                 IH_svc --- IH_ing
             end
 
-            Vault_inst["HashiCorp Vault<br/>(participant keys & secrets)"]
+            OpenBao_inst["OpenBao<br/>(participant keys & secrets)"]
             CNPG_inst[("Shared CNPG Cluster<br/>(identityhub + edcdashboard DBs)")]
             EDC_sys["Dashboard Pod<br/>(Fastify + SPA, Port 8080)"]
             EDC_sys_svc["Service + Ingress"]
 
             EDC_pod --- IH_pod
-            EDC_pod --- Vault_inst
-            IH_pod --- Vault_inst
+            EDC_pod --- OpenBao_inst
+            IH_pod --- OpenBao_inst
             IH_pod --- CNPG_inst
             EDC_sys --- CNPG_inst
             EDC_sys --- EDC_svc

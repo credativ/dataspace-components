@@ -13,7 +13,7 @@ This chart deploys the shared infrastructure that all dataspace participants rel
 |-----------|-------------|
 | **Issuer Service** | EDC-based credential issuer; manages participant memberships, issues Verifiable Credentials, and serves the issuer DID document |
 | **PostgreSQL** | CloudNative-PG cluster for the Issuer Service |
-| **HashiCorp Vault** | Secret store; auto-initialized via `postStart` hook |
+| **OpenBao** | Secret store; auto-initialized via `postStart` hook |
 | **Jaeger** | *(optional)* All-in-one distributed tracing backend |
 
 ## Prerequisites
@@ -127,26 +127,26 @@ derives the `holderIdentifier` claim (the holder's DID) directly at issuance tim
 issuing a `MembershipCredential` to a holder is what makes it a member — no per-holder
 seed data is required.
 
-### Vault
+### OpenBao
 
-Vault is initialized automatically via a `postStart` lifecycle hook. On first start, the hook initializes Vault, generates an application token, and writes all credentials to the `<release>-vault-credentials` Secret. On subsequent restarts, the hook reads the unseal key from that Secret and unseals Vault automatically.
+OpenBao is initialized automatically via a `postStart` lifecycle hook. On first start, the hook initializes OpenBao, generates an application token, and writes all credentials to the `<release>-openbao-credentials` Secret. On subsequent restarts, the hook reads the unseal key from that Secret and unseals OpenBao automatically.
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `vault.server.extraEnvironmentVars.VAULT_AUTO_UNSEAL` | `true` | Automatically unseal Vault on restart using stored credentials |
-| `vault.server.extraEnvironmentVars.VAULT_INIT_SECRET_NAME` | *(derived)* | Override the auto-derived Secret name (default: `<release>-vault-credentials`) |
+| `openbao.server.extraEnvironmentVars.BAO_AUTO_UNSEAL` | `true` | Automatically unseal OpenBao on restart using stored credentials |
+| `openbao.server.extraEnvironmentVars.BAO_INIT_SECRET_NAME` | *(derived)* | Override the auto-derived Secret name (default: `<release>-openbao-credentials`) |
 
-After installation, retrieve the Vault credentials:
+After installation, retrieve the OpenBao credentials:
 
 ```bash
 # Unseal key and root token
-kubectl get secret -n <namespace> <release>-vault-credentials \
+kubectl get secret -n <namespace> <release>-openbao-credentials \
   -o jsonpath='{.data.unseal-key}' | base64 -d && echo
-kubectl get secret -n <namespace> <release>-vault-credentials \
+kubectl get secret -n <namespace> <release>-openbao-credentials \
   -o jsonpath='{.data.root-token}' | base64 -d && echo
 
 # Application token (used by the Issuer Service)
-kubectl get secret -n <namespace> <release>-vault-credentials \
+kubectl get secret -n <namespace> <release>-openbao-credentials \
   -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d && echo
 ```
 
@@ -262,22 +262,22 @@ Each dataspace participant must be registered before their EDC connector can ope
 
 ### From versions using `issuerservice.vaultToken`
 
-The Vault token is no longer configured via `values.yaml`. It is generated automatically on
-first start and stored in the `<release>-vault-credentials` Secret under the key
+The OpenBao token is no longer configured via `values.yaml`. It is generated automatically on
+first start and stored in the `<release>-openbao-credentials` Secret under the key
 `EDC_VAULT_HASHICORP_TOKEN`.
 
 Before running `helm upgrade`, create the new Secret with the existing token:
 
 ```bash
-OLD_TOKEN=$(kubectl get secret vault-token -n <namespace> \
+OLD_TOKEN=$(kubectl get secret openbao-token -n <namespace> \
   -o jsonpath='{.data.EDC_VAULT_HASHICORP_TOKEN}' | base64 -d)
 
-kubectl create secret generic <release>-vault-credentials -n <namespace> \
+kubectl create secret generic <release>-openbao-credentials -n <namespace> \
   --from-literal=EDC_VAULT_HASHICORP_TOKEN="${OLD_TOKEN}"
 ```
 
-After a successful upgrade, the `vault-token` Secret is no longer used and can be removed:
+After a successful upgrade, the `openbao-token` Secret is no longer used and can be removed:
 
 ```bash
-kubectl delete secret vault-token -n <namespace>
+kubectl delete secret openbao-token -n <namespace>
 ```

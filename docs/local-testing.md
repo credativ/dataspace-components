@@ -120,7 +120,7 @@ any `*/web/Dockerfile` (unused companion UIs).
 current source/jar, and implicitly (via the `build` dependency for the Java
 images) that the jars it copies exist and are current. It does **not** start
 or health-check any image — `docker run --rm <image>` will boot the JVM and
-then fail on missing runtime configuration (Vault URL, issuer ID, etc.) that
+then fail on missing runtime configuration (OpenBao URL, issuer ID, etc.) that
 only the Helm chart normally supplies; that's expected, not a bug, and is a
 reasonable way to sanity-check an image manually.
 
@@ -136,7 +136,7 @@ now runnable with one command and no local `helm`/`ct` install:
 
 | Step | Runs |
 |---|---|
-| `charts-repos` | adds/updates the `hashicorp` and `jaegertracing` Helm repos (chart dependencies) |
+| `charts-repos` | adds/updates the `openbao` and `jaegertracing` Helm repos (chart dependencies) |
 | `charts-deps` | `helm dependency update` for both `charts/connector` and `charts/dataspace-core` |
 | `ct-lint` | `ct lint --config ct.yaml` (Layer 1a: schema validation, YAML lint) |
 | `charts-required-values` | `bash charts/test-required-values.sh` (Layer 1a: asserts missing required values fail with a clear error, and that a fully-populated values file renders) |
@@ -164,7 +164,7 @@ manual copy-paste commands against a pre-existing cluster:
 
 1. `kind create cluster --name $(KIND_CLUSTER)` (default `dataspace-components`) — skipped if a cluster of that name already exists. Explicitly named, never the bare default `kind` cluster, so it can't clobber an unrelated kind cluster already on the machine.
 2. `kind load docker-image` all 7 images into it (no registry pull needed — matches `pullPolicy: IfNotPresent`).
-3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources). No MongoDB operator is needed: the dashboard (`edcDashboard`) shares the connector's CNPG cluster via a declaratively-provisioned `Database`/`DatabaseRole`. Vault is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
+3. Installs CloudNativePG (cluster-scoped, once — both charts create `postgresql.cnpg.io/v1 Cluster` resources). No MongoDB operator is needed: the dashboard (`edcDashboard`) shares the connector's CNPG cluster via a declaratively-provisioned `Database`/`DatabaseRole`. OpenBao is **not** installed separately — it's a required chart dependency of both charts, deployed fresh by `helm install` itself.
 4. `helm upgrade --install dataspace-core charts/dataspace-core` with the chart's own documented dev values file (`values/values.example.core.yaml`), a small `values/values.e2e.yaml` overlay with minimal seed definitions, and local image tags.
 5. Installs the **official BaSyx Go** chart (`basyx/basyx` from `https://eclipse-basyx.github.io/charts/`) as a separate `basyx` release, using the lean `hack/basyx-values.e2e.yaml` overlay (only the unsecured Go AAS Environment — which bundles the AAS/Submodel/CD APIs — plus a single-instance CNPG database; Keycloak/web-UI/registries off), then seeds demo AAS content (`hack/basyx/demo/*.json`). This gives the dashboard's asset picker a real BaSyx server to browse. Prerequisites installed here: **cert-manager** (the Go chart always renders a cert-manager Issuer) and the shared cnpg operator; the Go AAS Environment image is pre-loaded into kind (`make basyx-image-load`).
 6. `helm upgrade --install edc charts/connector` with `edcDashboard` (dashboard) and `participantSeeder` enabled, its own `values/values.e2e.yaml` overlay, and local image tags. The dashboard's Postgres database/role/credentials are provisioned automatically on the shared CNPG cluster — no database passwords to set; `edcDashboard.basyx.serverUrl` is pointed at the BaSyx Go AAS Environment (`http://basyx-aas-environment:8082/aas-environment` — the Go service serves its API under the `/aas-environment` context path).
@@ -234,7 +234,7 @@ dataspace business flow (see the scope boundary above) — only that
   `helm test` probe.
 - `HELM_TIMEOUT` (default `5m`, matching `charts/README.md`'s own example)
   covers every `--wait`/`helm test` call; a cold kind cluster doing CNPG
-  bootstrap plus Vault's self-init loop for the first time can need more —
+  bootstrap plus OpenBao's self-init loop for the first time can need more —
   override with `make e2e HELM_TIMEOUT=10m`.
 - **Resource note:** each `kind` node is a full systemd + kubelet +
   containerd + etcd stack. On a memory-constrained Docker/Lima VM, an

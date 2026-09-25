@@ -14,7 +14,7 @@ The `SecretsExtension` is designed for development and demonstration scenarios w
 
 ## Purpose
 
-In a distributed EDC setup (e.g., Connector and Identity Hub), certain components like the Security Token Service (STS) require access to the same keypair for signing and verifying tokens. Since `InMemoryVault` is local to each process, this extension ensures that both components have access to the same (hardcoded) keys without requiring a complex external vault setup (like HashiCorp Vault).
+In a distributed EDC setup (e.g., Connector and Identity Hub), certain components like the Security Token Service (STS) require access to the same keypair for signing and verifying tokens. Since `InMemoryVault` is local to each process, this extension ensures that both components have access to the same (hardcoded) keys without requiring a complex external vault setup (like OpenBao).
 
 ## Configuration
 

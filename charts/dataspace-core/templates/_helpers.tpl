@@ -81,12 +81,12 @@ Call this at the top of deployment.yaml to fail fast on missing secrets.
 {{- end }}
 
 {{/*
-Name of the Kubernetes Secret where Vault init credentials are stored.
+Name of the Kubernetes Secret where OpenBao init credentials are stored.
 Derived from the release name by default; override via
-vault.server.extraEnvironmentVars.VAULT_INIT_SECRET_NAME.
+openbao.server.extraEnvironmentVars.BAO_INIT_SECRET_NAME.
 */}}
-{{- define "dataspace-core.vaultInitSecretName" -}}
-{{- .Values.vault.server.extraEnvironmentVars.VAULT_INIT_SECRET_NAME | default (printf "%s-vault-credentials" .Release.Name) -}}
+{{- define "dataspace-core.openbaoInitSecretName" -}}
+{{- .Values.openbao.server.extraEnvironmentVars.BAO_INIT_SECRET_NAME | default (printf "%s-openbao-credentials" .Release.Name) -}}
 {{- end }}
 
 {{/*

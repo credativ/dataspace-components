@@ -7,7 +7,7 @@ issuerservice:
   # not in use right now; provide your own PEM-encoded private key here if enabled
   privateKeyPEM: ""
 
-vault:
+openbao:
   extraEnvironmentVars:
     EDC_VAULT_HASHICORP_TOKEN: "thisisatoken"
 
