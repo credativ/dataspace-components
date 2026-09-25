@@ -10,7 +10,9 @@ Everything is built by GitHub Actions workflows in
 Registry (GHCR) under `ghcr.io/credativ/dataspace-components/`. For the release manifest
 format and the contributor-facing procedure, see [`../releases/README.md`](../releases/README.md);
 for building artifacts locally, see [`local-testing.md`](local-testing.md); for the
-pipeline diagram, see [`architecture.md`](architecture.md#5-cicd-pipeline).
+pipeline diagram, see [`architecture.md`](architecture.md#5-cicd-pipeline). To ship a
+release into an environment with no internet access, see
+[`airgapped-bundle.md`](airgapped-bundle.md).
 
 ---
 

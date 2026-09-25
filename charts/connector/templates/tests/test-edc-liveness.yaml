@@ -11,7 +11,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: edc-liveness
-      image: curlimages/curl:8.7.1
+      image: {{ .Values.tests.curlImage | quote }}
       command:
         - sh
         - -c

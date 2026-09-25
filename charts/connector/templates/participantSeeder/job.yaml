@@ -25,7 +25,7 @@ spec:
       {{- end }}
       containers:
         - name: participant-seeder
-          image: "{{ .Values.participantSeeder.image.repository }}:{{ .Values.participantSeeder.image.tag | default .Chart.AppVersion }}"
+          image: {{ include "common.image" (dict "image" .Values.participantSeeder.image "context" $) | quote }}
           imagePullPolicy: {{ .Values.participantSeeder.image.pullPolicy }}
           envFrom:
             - secretRef:

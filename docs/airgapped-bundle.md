@@ -1,0 +1,125 @@
+# Air-gapped release bundle
+
+A **release bundle** is one self-contained `tar.gz` that installs the dataspace
+components into an environment with **no internet access**. It contains both Helm
+charts, every container image (multi-arch: `amd64` + `arm64`), the prerequisite
+CloudNativePG operator, and everything needed to point the charts at a private
+registry.
+
+Nothing is rebuilt: the images are pulled by digest exactly as promoted for the
+release, so the bundle is bit-identical to what was tested — the same philosophy as
+[`promote-release.yml`](../.github/workflows/promote-release.yml). See
+[`versioning.md`](versioning.md) for how releases are cut and
+[`releases/README.md`](../releases/README.md) for the manifest format.
+
+## How image redirection works
+
+Every first-party image is referenced in the charts as `registry` + `repository`
+(e.g. `ghcr.io/credativ/dataspace-components` + `connector`), rendered through the
+`common.image` helper ([`charts/common/templates/_image.tpl`](../charts/common/templates/_image.tpl)).
+Setting **`global.imageRegistry`** overrides the `registry` of **all** first-party
+images at once:
+
+```yaml
+global:
+  imageRegistry: registry.example.com/dataspace
+# -> registry.example.com/dataspace/connector:<version>, …/identity-hub:<version>, …
+```
+
+Third-party images (busybox, the postgres client, the `helm test` curl image), the
+operator-managed PostgreSQL image (`database.imageName`), and the optional
+openbao/jaeger subchart images are **not** first-party, so they are set explicitly.
+The bundle generates a `values-airgap.yaml` overlay that fills in every one of these
+for your registry, so you normally never set them by hand.
+
+## 1. Create the bundle
+
+Run the generator against an existing release manifest (`releases/<version>.yaml`).
+It redistributes third-party images — review the generated `NOTICE`/`LICENSES`
+before distributing (see section 4).
+
+```bash
+releases/bundle-release.py 0.1.0-preview-2                 # -> dist/dataspace-bundle-<version>.tar.gz
+releases/bundle-release.py 0.1.0-preview-2 --show          # just print the image inventory
+releases/bundle-release.py 0.1.0-preview-2 --dry-run       # write text artifacts, skip pulls
+releases/bundle-release.py 0.1.0-preview-2 --include-optional  # also bundle cert-manager
+```
+
+Requirements: [`crane`](https://github.com/google/go-containerregistry), `helm`, and
+[`uv`](https://docs.astral.sh/uv/) (provides the script's one dependency via PEP 723).
+`--show` / `--dry-run` need only `helm`. The image inventory (first-party +
+third-party + prerequisites) is derived by rendering both charts and reading
+[`releases/bundle-config.yaml`](../releases/bundle-config.yaml), which pins the
+prerequisite charts, extra operator-managed images, and per-image license metadata.
+
+The resulting `dataspace-bundle-<version>.tar.gz` (with a `.sha256`) contains:
+
+| Path | Contents |
+|---|---|
+| `charts/` | both product charts (`edc-connector`, `dataspace-core`) with pinned deps |
+| `prereqs/` | prerequisite charts (CloudNativePG operator; cert-manager if `--include-optional`) |
+| `images/` | every image as an OCI layout, multi-arch (`amd64` + `arm64`) |
+| `load-images.sh` | pushes all images to your registry + renders `values-airgap.yaml` |
+| `values-airgap.yaml.tmpl` | overlay template (registry filled in on load) |
+| `manifest.json` | full image inventory: ref, digest, arches, license, source |
+| `LICENSES/`, `NOTICE` | license / compliance information |
+
+## 2. Load the images into your registry
+
+Transfer the `tar.gz` into the air-gapped environment, then:
+
+```bash
+tar xzf dataspace-bundle-0.1.0-preview-2.tar.gz
+cd dataspace-bundle-0.1.0-preview-2
+
+# Authenticate to your private registry (crane is required on the loading host).
+crane auth login registry.example.com -u <user>
+
+# Push every image and render values-airgap.yaml for this registry.
+./load-images.sh --registry registry.example.com/dataspace
+```
+
+`load-images.sh` pushes each OCI layout under `<registry>/…` (first-party images to
+`<registry>/dataspace-components/<name>`, third-party images keep their upstream org
+path) and then writes `values-airgap.yaml` by substituting your registry into the
+template — so the overlay and the pushed images always agree.
+
+## 3. Install the charts (offline)
+
+Install the CloudNativePG operator first (both charts create CNPG `Cluster`
+resources), then the charts with the generated overlay:
+
+```bash
+helm install cnpg prereqs/cloudnative-pg-*.tgz -n cnpg-system --create-namespace
+
+helm install edc-connector charts/edc-connector-*.tgz -f values-airgap.yaml
+helm install dataspace-core charts/dataspace-core-*.tgz -f values-airgap.yaml
+```
+
+`values-airgap.yaml` sets `global.imageRegistry`, `waitForDb.image` /
+`waitForDb.postgresClientImage`, `tests.curlImage`, and `database.imageName`.
+
+### Enabling openbao or jaeger
+
+The OpenBao and Jaeger subcharts are off by default; their images are bundled but their
+overlay keys are emitted **commented out** in `values-airgap.yaml` (with the correct
+mirrored refs). Uncomment the relevant block and set `openbao.enabled=true` /
+`jaeger.enabled=true` to use them. The OpenBao chart splits its image into
+`openbao.server.image.registry` / `repository` / `tag`.
+
+## 4. Licenses and compliance
+
+The bundle ships `NOTICE` and `LICENSES/`, and `manifest.json` lists every image
+with its license and upstream source. Points to review before redistribution:
+
+- **OpenBao — MPL-2.0** (open source; the community fork of HashiCorp Vault). The
+  license text must be carried with the redistributed image. Only bundled/needed
+  when `openbao.enabled=true`.
+- **busybox — GPL-2.0-only** and the Alpine parts of the postgres image (busybox,
+  musl): copyleft; the corresponding source is available upstream (see `NOTICE`).
+- First-party images are Apache-2.0; their base images (`eclipse-temurin`, `node`,
+  `python-slim`) contain GPL/LGPL OS components sourced from the upstream publishers.
+
+Keep `releases/bundle-config.yaml` up to date: new images without a license entry are
+flagged as `UNKNOWN` in the inventory and `NOTICE` so they are reviewed before
+distribution.

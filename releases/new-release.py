@@ -35,6 +35,7 @@ Usage:
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -323,15 +324,24 @@ def pin_charts(manifest_path):
     hack/pin-charts.py, so the manifest and the chart pins land in one commit.
     Returns the repo-relative chart files that were touched (to stage)."""
     rel = str(manifest_path.relative_to(REPO_ROOT))
+    # Prefer `uv run`: pin-charts.py declares ruamel.yaml via PEP 723 inline
+    # metadata, so uv provisions it in an ephemeral env with no manual install.
+    # Fall back to the current interpreter when uv is absent (works if ruamel is
+    # already importable).
+    if shutil.which("uv"):
+        cmd = ["uv", "run", "hack/pin-charts.py", rel]
+    else:
+        cmd = [sys.executable, "hack/pin-charts.py", rel]
     proc = subprocess.run(
-        [sys.executable, "hack/pin-charts.py", rel],
-        cwd=REPO_ROOT, capture_output=True, text=True,
+        cmd, cwd=REPO_ROOT, capture_output=True, text=True,
     )
     if proc.returncode != 0:
         err = proc.stderr.strip()
         if "ruamel" in err:
             sys.exit("error: hack/pin-charts.py needs ruamel.yaml.\n"
-                     '       run: pip install "ruamel.yaml>=0.18"')
+                     "       install uv (https://docs.astral.sh/uv/) so it is\n"
+                     "       provisioned automatically, or run:\n"
+                     '       pip install "ruamel.yaml>=0.18"')
         sys.exit(f"error: hack/pin-charts.py failed:\n{err}")
     if proc.stdout.strip():
         print(proc.stdout.rstrip())
@@ -356,7 +366,7 @@ def offer_release(version, manifest_path):
 
     if ask(f"Pin charts, commit {manifest_path.name}, and create tag {tag}? (y/N)", "N").lower() != "y":
         print(f"Skipped. To release later:\n"
-              f"  python hack/pin-charts.py {rel}\n"
+              f"  uv run hack/pin-charts.py {rel}\n"
               f"  git add {rel} charts/ && git commit -m 'chore(release): add manifest and pin charts for {version}'\n"
               f"  git tag {tag} && git push origin HEAD {tag}")
         return

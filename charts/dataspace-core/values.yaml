@@ -4,6 +4,12 @@
 
 # Global values shared across charts in a bundle deployment
 global:
+  # Registry base override applied to ALL first-party images (issuerservice,
+  # issuer-dashboard, issuer-seeder). When set, it replaces each image's own
+  # `registry:` — the single knob to mirror all first-party images into a private
+  # registry for an air-gapped install, e.g.
+  # "registry.example.com/dataspace-components". Empty = use per-image registry.
+  imageRegistry: ""
   defaultIngressClassName: ""
   defaultIngressAnnotations: {}
   defaultImagePullSecrets: []
@@ -22,7 +28,11 @@ replicaCount: 1
 
 # This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
 image:
-  repository: ghcr.io/credativ/dataspace-components/issuerservice
+  # Registry base for this first-party image. Override all first-party images at
+  # once via global.imageRegistry (e.g. to mirror them into a private registry
+  # for an air-gapped install); leave global.imageRegistry empty to use this.
+  registry: ghcr.io/credativ/dataspace-components
+  repository: issuerservice
   # This sets the pull policy for images.
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
@@ -242,6 +252,10 @@ database:
   storage:
     # Volume size per instance
     size: 10Gi
+  # PostgreSQL image for the CNPG Cluster. Empty = the CloudNativePG operator's
+  # default. Set to a mirrored image for an air-gapped install; it is managed by
+  # the operator, not a first-party image, so global.imageRegistry does not apply.
+  imageName: ""
 
 # Blocks the issuerservice container from starting until its CNPG Postgres
 # Cluster's "-rw" Service accepts connections, avoiding a hard crash (EDC's
@@ -259,12 +273,19 @@ waitForDb:
   # take a while on a resource-constrained node.
   timeoutSeconds: 300
 
+# Images used by `helm test` pods. Not a first-party image, so it is not covered
+# by global.imageRegistry; override explicitly for an air-gapped install.
+tests:
+  curlImage: curlimages/curl:8.7.1
+
 # Seed the issuer service (participants/attestations/credential definitions) via a
 # one-shot Helm hook Job running initialize_issuer.py. The interactive management
 # UI has moved to the separate `issuerDashboard` below.
 issuerSeeder:
   image:
-    repository: ghcr.io/credativ/dataspace-components/issuer-seeder
+    # Override all first-party images at once via global.imageRegistry.
+    registry: ghcr.io/credativ/dataspace-components
+    repository: issuer-seeder
     pullPolicy: IfNotPresent
     # "main" tracks the latest build; pin a snapshot or release tag to override.
     tag: "0.1.0-preview-2"
@@ -341,7 +362,9 @@ issuerDashboard:
   enabled: false
 
   image:
-    repository: ghcr.io/credativ/dataspace-components/issuer-dashboard
+    # Override all first-party images at once via global.imageRegistry.
+    registry: ghcr.io/credativ/dataspace-components
+    repository: issuer-dashboard
     pullPolicy: IfNotPresent
     # "main" tracks the latest build; pin a snapshot or release tag to override.
     tag: "0.1.0-preview-2"

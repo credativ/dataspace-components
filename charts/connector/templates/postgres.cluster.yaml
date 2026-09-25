@@ -7,6 +7,9 @@ metadata:
     {{- include "edc-connector.labels" . | nindent 4 }}
 spec:
   instances: {{ .Values.database.instances }}
+  {{- with .Values.database.imageName }}
+  imageName: {{ . }}
+  {{- end }}
   primaryUpdateStrategy: unsupervised
   storage:
     size: {{ .Values.database.storage.size }}

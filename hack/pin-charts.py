@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["ruamel.yaml>=0.18"]
+# ///
 """Pin the Helm charts to the image tags declared in a release manifest.
 
 Reads releases/<version>.yaml and rewrites the `tag:` values in the charts'
@@ -8,7 +12,13 @@ ruamel.yaml in round-trip mode so comments, blank lines and formatting are
 preserved — the resulting diff touches only the changed scalars, which keeps the
 release PR reviewable.
 
-Usage: pin-charts.py releases/0.1.0.yaml
+The script declares its one dependency (ruamel.yaml) via PEP 723 inline metadata,
+so `uv run hack/pin-charts.py <manifest>` provisions it automatically with no
+manual pip install. Running it under a plain interpreter still works if ruamel is
+already importable.
+
+Usage: uv run hack/pin-charts.py releases/0.1.0.yaml
+       python hack/pin-charts.py releases/0.1.0.yaml   # if ruamel is installed
 """
 import sys
 from pathlib import Path
