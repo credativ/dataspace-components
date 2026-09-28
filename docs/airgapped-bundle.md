@@ -84,6 +84,11 @@ crane auth login registry.example.com -u <user>
 path) and then writes `values-airgap.yaml` by substituting your registry into the
 template — so the overlay and the pushed images always agree.
 
+> The script uses `crane push`, which defaults to HTTPS. For a plain-HTTP registry
+> (e.g. a local test registry on `localhost:5000`) `crane` needs `--insecure`; the
+> script does not expose that flag, so either serve the registry over TLS or edit the
+> `crane push` calls to add `--insecure`.
+
 ## 3. Install the charts (offline)
 
 Install the CloudNativePG operator first (both charts create CNPG `Cluster`
@@ -126,8 +131,8 @@ The bundle ships `NOTICE` and `LICENSES/`, and `manifest.json` lists every image
 with its license and upstream source. Points to review before redistribution:
 
 - **OpenBao — MPL-2.0** (open source; the community fork of HashiCorp Vault). The
-  license text must be carried with the redistributed image. Only bundled/needed
-  when `openbao.enabled=true`.
+  license text must be carried with the redistributed image. Always bundled (OpenBao
+  is deployed by default).
 - **busybox — GPL-2.0-only** and the Alpine parts of the postgres image (busybox,
   musl): copyleft; the corresponding source is available upstream (see `NOTICE`).
 - First-party images are Apache-2.0; their base images (`eclipse-temurin`, `node`,
@@ -136,3 +141,19 @@ with its license and upstream source. Points to review before redistribution:
 Keep `releases/bundle-config.yaml` up to date: new images without a license entry are
 flagged as `UNKNOWN` in the inventory and `NOTICE` so they are reviewed before
 distribution.
+
+## 5. Troubleshooting
+
+- **OpenBao pod pulls `quay.io/...` / `ImagePullBackOff`** — regenerate the bundle with
+  a current `bundle-release.py`; the overlay must contain an uncommented `openbao:`
+  block. Confirm `values-airgap.yaml` repoints `openbao.server.image` at your registry.
+
+- **CNPG operator or cert-manager pod `ErrImagePull`** — the overlay does not cover the
+  prerequisite charts. Install them with the explicit image overrides shown in step 3.
+
+- **Issuer Service crashes: `Could not store new API token: ... status 403` /
+  `ServicePrincipal.getCredential() is null`** — the OpenBao self-init writes its token
+  to the `<release>-openbao-credentials` Secret, which is **not** removed by
+  `helm uninstall`. Reinstalling into a namespace that still holds a stale Secret makes
+  the runtime use a token the fresh OpenBao rejects. Delete the namespace (or that
+  Secret and the OpenBao PVC) before reinstalling.

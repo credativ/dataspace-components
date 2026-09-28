@@ -44,4 +44,5 @@ the topic you need.
 | Document | What it covers |
 |---|---|
 | [versioning.md](versioning.md) | Build, release & versioning: where each image/chart artifact lives, in which version (releases + snapshots) |
+| [airgapped-bundle.md](airgapped-bundle.md) | Build a self-contained offline bundle (charts + all images) and install it from a private registry |
 | [telemetry/tracing.md](telemetry/tracing.md) | Distributed tracing (OpenTelemetry + Jaeger) |
