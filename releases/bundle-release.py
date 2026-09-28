@@ -78,8 +78,9 @@ RENDER_SETS = {
 IMAGE_RE = re.compile(r'^\s*(?:image|imageName):\s*["\']?([^"\'\s]+)["\']?\s*$')
 
 # Maps a host-normalised third-party image repository to the key(s) it sets in the
-# generated values-airgap overlay. `always` images are on by default; `optional`
-# ones (openbao/jaeger, only when the subchart is enabled) are emitted commented out.
+# generated values-airgap overlay. `always` images (incl. OpenBao, which the charts
+# always deploy) are set; truly optional ones (jaeger, only when enabled) are emitted
+# commented out.
 OVERLAY_RULES = {
     "docker.io/library/busybox":         {"paths": ["waitForDb.image"], "when": "always"},
     "docker.io/library/postgres":        {"paths": ["waitForDb.postgresClientImage"], "when": "always"},
@@ -228,7 +229,7 @@ def build_inventory(manifest, config, include_optional):
             rule = OVERLAY_RULES.get(normalise_repo(parse_ref(ref)[0]), {})
             _add(records, make_record(ref, config, kind="third-party",
                                       role=rule.get("when", "always"),
-                                      optional=rule.get("when") in ("openbao", "jaeger")))
+                                      optional=rule.get("when") in ("jaeger",)))
 
     # 3) Extra images no chart render surfaces — the operator-assigned PostgreSQL
     #    image (its tag is baked into the operator binary, not any Helm file).
@@ -259,7 +260,7 @@ def add_prereq_images(records, tgz_paths, config):
 
 def render_overlay_template(records):
     """Build values-airgap.yaml with a __REGISTRY__ placeholder load-images.sh fills
-    in. Always-on keys are set; openbao/jaeger keys are emitted commented out."""
+    in. Always-on keys (incl. OpenBao) are set; the jaeger key is commented out."""
     def ref(rec):
         return f"__REGISTRY__/{rec['target_suffix']}:{rec['tag']}"
 
@@ -293,20 +294,24 @@ def render_overlay_template(records):
     if cnpg_pg:
         lines += ["database:", f"  imageName: {ref(cnpg_pg)}"]
 
-    # Optional subchart images — commented, since openbao/jaeger are off by default.
+    # OpenBao is deployed by default (the subchart has no enable condition), so its
+    # image MUST be overridden for air-gapped installs — otherwise the pod pulls
+    # quay.io/openbao/openbao from the internet. The OpenBao chart splits the image
+    # into registry/repository/tag.
     openbao = next((r for r in records if r["repo"] == "quay.io/openbao/openbao"), None)
     if openbao:
         lines += [
             "",
-            "# Uncomment when openbao.enabled=true (OpenBao image is MPL-2.0 — see NOTICE).",
-            "# The OpenBao chart splits the image into registry/repository/tag:",
-            "#openbao:",
-            "#  server:",
-            "#    image:",
-            "#      registry: __REGISTRY__",
-            f"#      repository: {openbao['target_suffix']}",
-            f"#      tag: {openbao['tag']}",
+            "# OpenBao (MPL-2.0 — see NOTICE). Always deployed by the charts.",
+            "openbao:",
+            "  server:",
+            "    image:",
+            "      registry: __REGISTRY__",
+            f"      repository: {openbao['target_suffix']}",
+            f"      tag: {openbao['tag']}",
         ]
+
+    # Optional subchart images below are commented out (off by default).
     jaeger = next((r for r in records if r["repo"] == "docker.io/jaegertracing/jaeger"), None)
     if jaeger:
         lines += [
