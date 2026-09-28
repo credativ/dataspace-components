@@ -140,11 +140,14 @@ releases/bundle-release.py <version>          # -> dist/dataspace-bundle-<versio
 releases/bundle-release.py <version> --show   # just print the image inventory
 ```
 
-The bundle packages both charts and **all** images (multi-arch), pushes them into a
-private registry via its `load-images.sh`, and renders a `values-airgap.yaml` overlay
-that points the charts at that registry (via the charts' `global.imageRegistry`). See
-[`docs/airgapped-bundle.md`](../docs/airgapped-bundle.md) for the full procedure and
-[`bundle-config.yaml`](bundle-config.yaml) for the prerequisite/image/license config.
+The bundle packages both charts and the **first-party** images (multi-arch) and pushes
+them via `load-images.sh`. Upstream images are **not** redistributed: they are listed in
+`external-images.txt` and mirrored with `mirror-external.sh`. The rendered
+`values-airgap.yaml` overlay points first-party images at `__REGISTRY__` and upstream
+images at `__THIRDPARTY_REGISTRY__` (same by default, separable via
+`--third-party-registry`). See [`docs/airgapped-bundle.md`](../docs/airgapped-bundle.md)
+for the full procedure and [`bundle-config.yaml`](bundle-config.yaml) for the
+prerequisite/image/license config.
 
 ## Safety notes
 

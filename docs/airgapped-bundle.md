@@ -1,13 +1,17 @@
 # Air-gapped release bundle
 
-A **release bundle** is one self-contained `tar.gz` that installs the dataspace
-components into an environment with **no internet access**. It contains both Helm
-charts, every container image (multi-arch: `amd64` + `arm64`), the prerequisite
-CloudNativePG operator, and everything needed to point the charts at a private
-registry.
+A **release bundle** is one `tar.gz` that installs the dataspace components into an
+environment with **no internet access**. It ships **our own artifacts only** — both
+Helm charts and the **first-party** container images (multi-arch: `amd64` + `arm64`) —
+plus everything needed to point the charts at a private registry.
 
-Nothing is rebuilt: the images are pulled by digest exactly as promoted for the
-release, so the bundle is bit-identical to what was tested — the same philosophy as
+Upstream/third-party images (OpenBao, CloudNativePG, cert-manager, busybox, postgres,
+curl, jaeger) are **not** redistributed in the bundle. They are listed in
+`external-images.txt` and mirrored into your registry with `mirror-external.sh`, so you
+pull them from their sources (or your own mirror) rather than receiving copies from us.
+
+Nothing is rebuilt: the first-party images are pulled by digest exactly as promoted for
+the release, so they are bit-identical to what was tested — the same philosophy as
 [`promote-release.yml`](../.github/workflows/promote-release.yml). See
 [`versioning.md`](versioning.md) for how releases are cut and
 [`releases/README.md`](../releases/README.md) for the manifest format.
@@ -26,17 +30,25 @@ global:
 # -> registry.example.com/dataspace/connector:<version>, …/identity-hub:<version>, …
 ```
 
-Third-party images (busybox, the postgres client, the `helm test` curl image), the
-operator-managed PostgreSQL image (`database.imageName`), and the optional
-openbao/jaeger subchart images are **not** first-party, so they are set explicitly.
-The bundle generates a `values-airgap.yaml` overlay that fills in every one of these
-for your registry, so you normally never set them by hand.
+Upstream images (OpenBao, busybox, the postgres client, the `helm test` curl image,
+the operator-managed PostgreSQL image via `database.imageName`, and the optional jaeger
+image) are not first-party, so they are set explicitly. The generated
+`values-airgap.yaml` overlay fills in every one of these for you.
+
+The overlay uses **two** placeholders, so first-party and upstream images may live in
+the same registry (the default) or in separate ones:
+
+- `__REGISTRY__` → `global.imageRegistry` (first-party images)
+- `__THIRDPARTY_REGISTRY__` → the upstream image keys
+
+`load-images.sh --registry <A> [--third-party-registry <B>]` substitutes both; if you
+omit `--third-party-registry` it defaults to `<A>` (everything in one registry).
 
 ## 1. Create the bundle
 
 Run the generator against an existing release manifest (`releases/<version>.yaml`).
-It redistributes third-party images — review the generated `NOTICE`/`LICENSES`
-before distributing (see section 4).
+It bundles only first-party images; upstream images are listed for mirroring, not
+copied in. Review the generated `NOTICE`/`LICENSES` before distributing (see section 4).
 
 ```bash
 releases/bundle-release.py 0.1.0-preview-2                 # -> dist/dataspace-bundle-<version>.tar.gz
@@ -58,36 +70,42 @@ The resulting `dataspace-bundle-<version>.tar.gz` (with a `.sha256`) contains:
 |---|---|
 | `charts/` | both product charts (`edc-connector`, `dataspace-core`) with pinned deps |
 | `prereqs/` | prerequisite charts (CloudNativePG operator; cert-manager if `--include-optional`) |
-| `images/` | every image as an OCI layout, multi-arch (`amd64` + `arm64`) |
-| `load-images.sh` | pushes all images to your registry + renders `values-airgap.yaml` |
-| `values-airgap.yaml.tmpl` | overlay template (registry filled in on load) |
+| `images/` | the **first-party** images as OCI layouts, multi-arch (`amd64` + `arm64`) |
+| `load-images.sh` | pushes the first-party images + renders `values-airgap.yaml` |
+| `external-images.txt` | upstream images NOT shipped, with mirror target + values key |
+| `mirror-external.sh` | copies those upstream images into your registry (`crane`) |
+| `values-airgap.yaml.tmpl` | overlay template (registries filled in on load) |
 | `manifest.json` | full image inventory: ref, digest, arches, license, source |
 | `LICENSES/`, `NOTICE` | license / compliance information |
 
 ## 2. Load the images into your registry
 
-Transfer the `tar.gz` into the air-gapped environment, then:
+Transfer the `tar.gz` into the air-gapped environment, then load two sets of images:
+the first-party images shipped in the bundle, and the upstream images you mirror.
 
 ```bash
 tar xzf dataspace-bundle-0.1.0-preview-2.tar.gz
 cd dataspace-bundle-0.1.0-preview-2
-
-# Authenticate to your private registry (crane is required on the loading host).
 crane auth login registry.example.com -u <user>
 
-# Push every image and render values-airgap.yaml for this registry.
-./load-images.sh --registry registry.example.com/dataspace
+# a) Mirror the upstream images (OpenBao, CNPG, cert-manager, busybox, postgres, curl)
+#    into your registry. Run where the upstream registries are reachable, or point
+#    --registry at a mirror you populate another way. See external-images.txt.
+./mirror-external.sh --registry registry.example.com/upstream
+
+# b) Push the bundled first-party images and render values-airgap.yaml. Use the same
+#    upstream location as (a); omit --third-party-registry to put everything in one.
+./load-images.sh --registry registry.example.com/dataspace \
+  --third-party-registry registry.example.com/upstream
 ```
 
-`load-images.sh` pushes each OCI layout under `<registry>/…` (first-party images to
-`<registry>/dataspace-components/<name>`, third-party images keep their upstream org
-path) and then writes `values-airgap.yaml` by substituting your registry into the
-template — so the overlay and the pushed images always agree.
+`load-images.sh` pushes the first-party OCI layouts to `<registry>/dataspace-components/<name>`
+and writes `values-airgap.yaml`, substituting `__REGISTRY__` and
+`__THIRDPARTY_REGISTRY__` — so the overlay and the pushed/mirrored images always agree.
+`mirror-external.sh` copies each upstream image to `<third-party-registry>/<upstream-path>`.
 
-> The script uses `crane push`, which defaults to HTTPS. For a plain-HTTP registry
-> (e.g. a local test registry on `localhost:5000`) `crane` needs `--insecure`; the
-> script does not expose that flag, so either serve the registry over TLS or edit the
-> `crane push` calls to add `--insecure`.
+> Both scripts accept `--insecure` for a plain-HTTP registry (e.g. a local test registry
+> on `localhost:5000`); otherwise `crane` uses HTTPS.
 
 ## 3. Install the charts (offline)
 
@@ -99,8 +117,8 @@ are not covered by it, so repoint their images at your registry explicitly:
 ```bash
 # CNPG operator image lives in the operator binary/chart, not the overlay:
 helm install cnpg prereqs/cloudnative-pg-*.tgz -n cnpg-system --create-namespace \
-  --set image.repository=registry.example.com/dataspace/cloudnative-pg/cloudnative-pg \
-  --set image.tag=1.30.1   # match the tag in manifest.json
+  --set image.repository=registry.example.com/upstream/cloudnative-pg/cloudnative-pg \
+  --set image.tag=1.30.1   # match the tag in manifest.json / external-images.txt
 
 helm install edc-connector charts/edc-connector-*.tgz -f values-airgap.yaml
 helm install dataspace-core charts/dataspace-core-*.tgz -f values-airgap.yaml \
