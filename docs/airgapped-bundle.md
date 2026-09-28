@@ -87,25 +87,38 @@ template — so the overlay and the pushed images always agree.
 ## 3. Install the charts (offline)
 
 Install the CloudNativePG operator first (both charts create CNPG `Cluster`
-resources), then the charts with the generated overlay:
+resources), then the charts with the generated overlay. The overlay covers the
+**product-chart** images; the **prerequisite** charts (CNPG operator, cert-manager)
+are not covered by it, so repoint their images at your registry explicitly:
 
 ```bash
-helm install cnpg prereqs/cloudnative-pg-*.tgz -n cnpg-system --create-namespace
+# CNPG operator image lives in the operator binary/chart, not the overlay:
+helm install cnpg prereqs/cloudnative-pg-*.tgz -n cnpg-system --create-namespace \
+  --set image.repository=registry.example.com/dataspace/cloudnative-pg/cloudnative-pg \
+  --set image.tag=1.30.1   # match the tag in manifest.json
 
 helm install edc-connector charts/edc-connector-*.tgz -f values-airgap.yaml
-helm install dataspace-core charts/dataspace-core-*.tgz -f values-airgap.yaml
+helm install dataspace-core charts/dataspace-core-*.tgz -f values-airgap.yaml \
+  --set issuerservice.superuserKey=<base64(user).base64(pass)>
 ```
 
 `values-airgap.yaml` sets `global.imageRegistry`, `waitForDb.image` /
-`waitForDb.postgresClientImage`, `tests.curlImage`, and `database.imageName`.
+`waitForDb.postgresClientImage`, `tests.curlImage`, `database.imageName`, and
+`openbao.server.image`.
 
-### Enabling openbao or jaeger
+> The image tags for the prerequisite operators are listed in the bundle's
+> `manifest.json`. cert-manager (if included) needs the same treatment for its
+> controller/webhook/cainjector/startupapicheck images.
 
-The OpenBao and Jaeger subcharts are off by default; their images are bundled but their
-overlay keys are emitted **commented out** in `values-airgap.yaml` (with the correct
-mirrored refs). Uncomment the relevant block and set `openbao.enabled=true` /
-`jaeger.enabled=true` to use them. The OpenBao chart splits its image into
-`openbao.server.image.registry` / `repository` / `tag`.
+### OpenBao (always on) and Jaeger (optional)
+
+OpenBao is deployed by **both** charts by default (there is no enable toggle), so its
+image override is written **uncommented** into `values-airgap.yaml` — the
+`openbao.server.image` is repointed at your registry automatically (the OpenBao chart
+splits the image into `registry` / `repository` / `tag`). No action needed.
+
+Jaeger is off by default; its overlay key is emitted **commented out** (with the
+correct mirrored ref). Uncomment it and set `jaeger.enabled=true` to use it.
 
 ## 4. Licenses and compliance
 
