@@ -77,6 +77,6 @@ licenses:
   "ghcr.io/cloudnative-pg/cloudnative-pg":
     license: Apache-2.0
     source: https://github.com/cloudnative-pg/cloudnative-pg
-  "quay.io/jetstack/cert-manager-controller":
+  "quay.io/jetstack/*":
     license: Apache-2.0
     source: https://github.com/cert-manager/cert-manager
