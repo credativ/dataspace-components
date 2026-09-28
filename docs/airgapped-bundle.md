@@ -198,11 +198,11 @@ A successful run leaves all pods `Ready` (pulling only from your registry) and t
 issuer seeder Job completed (it registers the participant + the MembershipCredential
 definition via the in-cluster admin API).
 
-> **Not yet covered by this runbook:** the participant-side credential *request*
-> (`participantSeeder.autoSeed`) and the actual credential exchange between participants
-> resolve `did:web` over HTTPS, which needs **ingress-nginx + TLS + DNS**. ingress-nginx
-> is not part of the bundle today; add it (and its image to `external-images.txt`) to
-> exercise the full flow.
+> The **full credential flow** (participant requests a credential, the issuer resolves
+> the participant's `did:web` and issues it) additionally needs **ingress + DNS** so the
+> `did:web` documents resolve. ingress-nginx is not part of the bundle; section 6 shows a
+> complete, working setup (ingress-nginx + a CoreDNS host mapping + `did:web` over HTTP)
+> used to verify the end-to-end flow locally.
 
 `values-airgap.yaml` sets `global.imageRegistry`, `waitForDb.image` /
 `waitForDb.postgresClientImage`, `tests.curlImage`, `database.imageName`, and
@@ -250,3 +250,145 @@ distribution.
   `helm uninstall`. Reinstalling into a namespace that still holds a stale Secret makes
   the runtime use a token the fresh OpenBao rejects. Delete the namespace (or that
   Secret and the OpenBao PVC) before reinstalling.
+
+- **participant-seeder: `SSL: CERTIFICATE_VERIFY_FAILED` / self-signed certificate** —
+  the seeder is reaching the Identity Hub over HTTPS and hits ingress-nginx's default
+  cert. For an HTTP setup set `identityHub.ingress.tls=false` (and
+  `identityHub.didWebUseHttps=false`).
+
+## 6. Reproduce the end-to-end test locally (kind)
+
+This runs the whole flow on a local [`kind`](https://kind.sigs.k8s.io/) cluster: the
+**first-party images come from a local private registry** (built from the bundle), while
+**all third-party images are pulled from the internet**. It exercises the full credential
+flow (the issuer issues a `MembershipCredential` to a participant over `did:web`).
+
+Requirements on the host: `docker`, `kind`, `kubectl`, `helm`, `crane`, plus internet
+access. `bundle-release.py` also needs `uv` (or ruamel.yaml).
+
+### 6.1 kind cluster + local registry
+
+```bash
+# local registry on localhost:5001, reachable from the kind node via a containerd mirror
+docker run -d --restart=always -p 127.0.0.1:5001:5000 --name kind-registry registry:2
+cat <<'EOF' | kind create cluster --name airgap-test --config=-
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+containerdConfigPatches:
+- |-
+  [plugins."io.containerd.grpc.v1.cri".registry.mirrors."localhost:5001"]
+    endpoint = ["http://kind-registry:5000"]
+EOF
+docker network connect kind kind-registry
+kubectl config use-context kind-airgap-test
+```
+
+### 6.2 Build the bundle and load the first-party images
+
+```bash
+releases/bundle-release.py 0.1.0-preview-2 --include-optional
+cd dist/dataspace-bundle-0.1.0-preview-2
+./load-images.sh --registry localhost:5001/ds --insecure   # pushes only first-party
+```
+
+(We do **not** run `mirror-external.sh` here — third-party images come from the internet.)
+
+### 6.3 Prerequisites from the internet + DNS
+
+```bash
+helm repo add cnpg https://cloudnative-pg.github.io/charts && helm repo update cnpg
+helm upgrade --install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace --wait
+
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx && helm repo update ingress-nginx
+helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace \
+  --set controller.service.type=ClusterIP --set controller.ingressClassResource.name=nginx \
+  --set controller.ingressClassResource.default=true --set controller.admissionWebhooks.enabled=false --wait
+
+# Point the did:web hostnames at the ingress ClusterIP via a CoreDNS hosts block:
+IP=$(kubectl -n ingress-nginx get svc ingress-nginx-controller -o jsonpath='{.spec.clusterIP}')
+cur=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')
+printf '%s\n' "$cur" | awk -v ip="$IP" '
+  /^[[:space:]]*ready[[:space:]]*$/ { print;
+    print "    hosts {"; print "        " ip " dataspace-core.example.com participant-a.example.com";
+    print "        fallthrough"; print "    }"; next } { print }' > /tmp/Corefile
+kubectl -n kube-system create configmap coredns --from-file=Corefile=/tmp/Corefile --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n kube-system rollout restart deployment coredns
+```
+
+### 6.4 Install issuer + participant
+
+First-party images resolve to `localhost:5001/ds/...`; third-party keys are left at their
+chart defaults (internet). `did:web` runs over HTTP via the ingress.
+
+```bash
+cat > /tmp/issuer-values.yaml <<'EOF'
+global: { imageRegistry: localhost:5001/ds/dataspace-components }
+ingress: { enabled: true, tls: false, className: nginx, hostname: dataspace-core.example.com }
+issuerservice:
+  superuserKey: "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo="
+  didWebUseHttps: false
+issuerSeeder:
+  enabled: true
+  autoSeed: { enabled: true }
+  definitions:
+    participants:
+      - { did: "did:web:participant-a.example.com", holderId: "did:web:participant-a.example.com", name: "participant-a" }
+    attestations:
+      - { id: membership-attestation, attestationType: membership, configuration: {} }
+    credentials:
+      - id: membership-credential-def
+        credentialType: MembershipCredential
+        attestations: [membership-attestation]
+        jsonSchema: "{}"
+        jsonSchemaUrl: ""
+        mappings: [ { input: holderIdentifier, output: credentialSubject.holderIdentifier, required: true } ]
+        rules: []
+        format: VC1_0_JWT
+        validity: 31536000
+EOF
+
+cat > /tmp/participant-values.yaml <<'EOF'
+global: { imageRegistry: localhost:5001/ds/dataspace-components }
+ingress: { enabled: true, tls: false, className: nginx, hostname: participant-a.example.com }
+identityHub:
+  didWebUseHttps: false
+  ingress: { hostname: participant-a.example.com, tls: false }
+edc: { trustedIssuers: "did:web:dataspace-core.example.com:issuer" }
+participantSeeder:
+  enabled: true
+  autoSeed: { enabled: true }
+  issuerDID: "did:web:dataspace-core.example.com:issuer"
+  definitions:
+    requests:
+      - holderPid: membership-request
+        issuerDid: "${ISSUER_DID}"
+        credentials: [ { format: VC1_0_JWT, type: MembershipCredential, id: membership-credential-def } ]
+EOF
+
+helm install dataspace-core charts/dataspace-core-*.tgz -n issuer --create-namespace \
+  -f /tmp/issuer-values.yaml --wait --timeout 300s
+helm install edc charts/edc-connector-*.tgz -n participant-a --create-namespace \
+  -f /tmp/participant-values.yaml --wait --timeout 300s
+```
+
+### 6.5 Verify
+
+```bash
+kubectl get pods -A | grep -E 'issuer|participant-a|cnpg|ingress-nginx'
+
+# First-party from localhost:5001/ds, everything else (incl. the CNPG operator) upstream:
+kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{"\n"}{end}{end}' | sort -u
+
+# The issued MembershipCredential in participant-a's Identity Hub (state 500 = ISSUED):
+B64=$(printf 'did:web:participant-a.example.com' | base64)
+kubectl run credq --rm -it --restart=Never --image=curlimages/curl:8.7.1 -n participant-a --command -- \
+  curl -s -H "x-api-key: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=" \
+  "http://edc-edc-connector-identity-hub:7081/api/identity/v1alpha/participants/$B64/credentials"
+```
+
+### 6.6 Clean up
+
+```bash
+kind delete cluster --name airgap-test
+docker rm -f kind-registry
+```
