@@ -107,31 +107,106 @@ and writes `values-airgap.yaml`, substituting `__REGISTRY__` and
 > Both scripts accept `--insecure` for a plain-HTTP registry (e.g. a local test registry
 > on `localhost:5000`); otherwise `crane` uses HTTPS.
 
-## 3. Install the charts (offline)
+## 3. Install (offline) — runbook
 
-Install the CloudNativePG operator first (both charts create CNPG `Cluster`
-resources), then the charts with the generated overlay. The overlay covers the
-**product-chart** images; the **prerequisite** charts (CNPG operator, cert-manager)
-are not covered by it, so repoint their images at your registry explicitly:
+This runbook installs the issuer plus one participant with in-cluster seeding (no
+ingress). Steps 3.1–3.4 are verified end-to-end on a kind cluster + private registry;
+the caveats at the end call out what is **not** yet covered (participant-side credential
+request, full cross-participant credential exchange, cert-manager).
+
+> Use **fresh namespaces**. The OpenBao self-init Secret survives `helm uninstall`, so a
+> reinstall into a dirty namespace fails with a `403` (see Troubleshooting). Also size
+> the cluster generously — the full set (CNPG operator + Postgres + OpenBao + the EDC
+> runtimes) needs several GB of RAM.
+
+### 3.1 Prerequisite operators (repoint their images)
+
+The overlay only covers the **product-chart** images. The prerequisite charts (CNPG
+operator, cert-manager) are not covered, so set their images to the upstream registry
+explicitly (tags are in `manifest.json` / `external-images.txt`):
 
 ```bash
-# CNPG operator image lives in the operator binary/chart, not the overlay:
 helm install cnpg prereqs/cloudnative-pg-*.tgz -n cnpg-system --create-namespace \
   --set image.repository=registry.example.com/upstream/cloudnative-pg/cloudnative-pg \
-  --set image.tag=1.30.1   # match the tag in manifest.json / external-images.txt
-
-helm install edc-connector charts/edc-connector-*.tgz -f values-airgap.yaml
-helm install dataspace-core charts/dataspace-core-*.tgz -f values-airgap.yaml \
-  --set issuerservice.superuserKey=<base64(user).base64(pass)>
+  --set image.tag=1.30.1
+# cert-manager (only if you need it) — repeat --set for its controller/webhook/
+# cainjector/startupapicheck images. (Not covered by the verified runbook.)
 ```
+
+### 3.2 Issuer (dataspace-core)
+
+Create `issuer-values.yaml` — no ingress; the seeder reaches the issuer over the
+in-cluster Service (HTTP), so seeding needs no ingress/TLS/DNS:
+
+```yaml
+ingress: { enabled: false, tls: false }
+issuerservice:
+  # Standard superuser the issuerservice seeds. Must match, or seeding gets a 401
+  # "ParticipantContext 'user' does not exist" — this is super-user / super-secret-key.
+  superuserKey: "c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo="
+issuerSeeder:
+  enabled: true
+  autoSeed: { enabled: true }
+  ingress: { enabled: false }
+  issuerHostname: "dataspace-core.issuer.svc.cluster.local:10015"     # in-cluster identity API
+  adminDomain: "http://dataspace-core.issuer.svc.cluster.local:10013" # in-cluster admin API
+  definitions:
+    participants:
+      - { did: "did:web:participant-a.example.com", holderId: "did:web:participant-a.example.com", name: "participant-a" }
+    attestations:
+      - { id: membership-attestation, attestationType: membership, configuration: {} }
+    credentials:
+      - id: membership-credential-def
+        credentialType: MembershipCredential
+        attestations: [membership-attestation]
+        jsonSchema: "{}"
+        jsonSchemaUrl: ""
+        mappings: [ { input: holderIdentifier, output: credentialSubject.holderIdentifier, required: true } ]
+        rules: []
+        format: VC1_0_JWT
+        validity: 31536000
+```
+
+```bash
+helm install dataspace-core charts/dataspace-core-*.tgz -n issuer --create-namespace \
+  -f values-airgap.yaml -f issuer-values.yaml --wait --timeout 300s
+```
+
+### 3.3 Participant (edc-connector) — one per participant
+
+```bash
+helm install edc charts/edc-connector-*.tgz -n participant-a --create-namespace \
+  -f values-airgap.yaml \
+  --set ingress.enabled=false \
+  --set edc.trustedIssuers=did:web:connector.example.com:issuer \
+  --wait --timeout 300s
+```
+
+> `edc.trustedIssuers` must equal the issuer's actual DID. Without an ingress hostname
+> the issuer DID defaults to `did:web:connector.example.com:issuer`; for a real
+> deployment set `ingress.hostname` on the issuer and use the matching DID here.
+
+### 3.4 Verify
+
+```bash
+kubectl get pods -n issuer -n participant-a
+# Every image must resolve to your registry (no ghcr.io / quay.io / docker.io):
+kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{"\n"}{end}{end}' | sort -u
+```
+
+A successful run leaves all pods `Ready` (pulling only from your registry) and the
+issuer seeder Job completed (it registers the participant + the MembershipCredential
+definition via the in-cluster admin API).
+
+> **Not yet covered by this runbook:** the participant-side credential *request*
+> (`participantSeeder.autoSeed`) and the actual credential exchange between participants
+> resolve `did:web` over HTTPS, which needs **ingress-nginx + TLS + DNS**. ingress-nginx
+> is not part of the bundle today; add it (and its image to `external-images.txt`) to
+> exercise the full flow.
 
 `values-airgap.yaml` sets `global.imageRegistry`, `waitForDb.image` /
 `waitForDb.postgresClientImage`, `tests.curlImage`, `database.imageName`, and
 `openbao.server.image`.
-
-> The image tags for the prerequisite operators are listed in the bundle's
-> `manifest.json`. cert-manager (if included) needs the same treatment for its
-> controller/webhook/cainjector/startupapicheck images.
 
 ### OpenBao (always on) and Jaeger (optional)
 
