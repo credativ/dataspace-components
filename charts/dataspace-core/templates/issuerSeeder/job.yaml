@@ -28,7 +28,7 @@ spec:
       {{- end }}
       containers:
         - name: issuer-seeder
-          image: "{{ .Values.issuerSeeder.image.repository }}:{{ .Values.issuerSeeder.image.tag | default .Chart.AppVersion }}"
+          image: {{ include "common.image" (dict "image" .Values.issuerSeeder.image "context" $) | quote }}
           imagePullPolicy: {{ .Values.issuerSeeder.image.pullPolicy }}
           envFrom:
             - secretRef:

@@ -1,0 +1,82 @@
+# Configuration for releases/bundle-release.py — the air-gapped release bundle
+# generator. Holds the things that cannot be derived by rendering the two product
+# charts: the prerequisite charts installed alongside them (CNPG operator,
+# cert-manager), extra operator-managed images, and license/source metadata used
+# for the bundle's LICENSES/ + NOTICE compliance files.
+
+# Registry base of the first-party images (must match image.registry in the charts).
+firstPartyRegistry: ghcr.io/credativ/dataspace-components
+
+# Prerequisite Helm charts that are installed OUTSIDE the two product charts but
+# are required for a working install. Packaged into the bundle (prereqs/) together
+# with their images, which the generator reads FROM these charts (helm template),
+# so operator/controller image versions are not duplicated here.
+#
+# NOTE: pin `version` to the versions you actually validate against. Empty version
+# pulls the latest at build time; the generator logs exactly what it pulled.
+prerequisites:
+  - name: cloudnative-pg
+    repo: https://cloudnative-pg.github.io/charts
+    chart: cloudnative-pg
+    version: ""          # e.g. "0.26.0" — verify against your cluster
+    optional: false
+  - name: cert-manager
+    repo: https://charts.jetstack.io
+    chart: cert-manager
+    version: ""          # e.g. "v1.16.2"
+    # Only needed for setups that render a cert-manager Issuer (e.g. the BaSyx Go
+    # chart in dev/e2e). Skipped unless --include-optional is passed.
+    optional: true
+
+# Images NOT discoverable by rendering any chart, pinned explicitly. The CNPG
+# operator assigns this PostgreSQL image to the Cluster CRs — its tag is baked into
+# the operator binary, so it appears in no Helm file. Set it as database.imageName
+# in the air-gap overlay so the DB is mirrored too.
+#
+# NOTE: match the image to your CNPG operator version and verify the tag exists.
+extraImages:
+  - ref: ghcr.io/cloudnative-pg/postgresql:18-standard-bookworm   # verify tag
+    role: cnpg-postgres        # -> database.imageName in values-airgap
+    optional: false
+
+# License + source metadata by image repository (host-normalised, no tag). Used to
+# generate LICENSES/ + NOTICE. The first-party wildcard covers all seven own
+# images. Keep this in sync when images are added; unknown images are flagged in
+# the generated NOTICE so they are reviewed before distribution.
+licenses:
+  "ghcr.io/credativ/dataspace-components/*":
+    license: Apache-2.0
+    source: https://github.com/credativ/dataspace-components
+  "docker.io/library/busybox":
+    license: GPL-2.0-only
+    source: https://busybox.net/downloads/
+    note: >-
+      Copyleft. Redistributing the binary carries a source-availability
+      obligation (GPLv2 §3); the source is available upstream.
+  "docker.io/library/postgres":
+    license: PostgreSQL
+    source: https://www.postgresql.org/ftp/source/
+    note: >-
+      Permissive core; the alpine variant also contains musl (MIT) and busybox
+      (GPL-2.0-only) via its base image.
+  "docker.io/curlimages/curl":
+    license: curl
+    source: https://github.com/curl/curl
+  "quay.io/openbao/openbao":
+    license: MPL-2.0
+    source: https://github.com/openbao/openbao
+    note: >-
+      Mozilla Public License 2.0 (open source; the community fork of HashiCorp
+      Vault). Only bundled when openbao.enabled=true.
+  "docker.io/jaegertracing/jaeger":
+    license: Apache-2.0
+    source: https://github.com/jaegertracing/jaeger
+  "ghcr.io/cloudnative-pg/postgresql":
+    license: PostgreSQL
+    source: https://github.com/cloudnative-pg/postgres-containers
+  "ghcr.io/cloudnative-pg/cloudnative-pg":
+    license: Apache-2.0
+    source: https://github.com/cloudnative-pg/cloudnative-pg
+  "quay.io/jetstack/*":
+    license: Apache-2.0
+    source: https://github.com/cert-manager/cert-manager

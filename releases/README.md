@@ -114,10 +114,12 @@ never touch chart internals:
    releases/new-release.py --show   # just print detected builds + suggestions
    ```
    (requires `gh` with the `read:packages` scope —
-   `gh auth refresh -s read:packages`, and `ruamel.yaml` for the pin step). Or
-   copy [`releases/001-example.yaml`](001-example.yaml) to
+   `gh auth refresh -s read:packages`. The pin step needs `ruamel.yaml`;
+   install [`uv`](https://docs.astral.sh/uv/) and it is provisioned
+   automatically via the script's PEP 723 metadata — no manual pip install.)
+   Or copy [`releases/001-example.yaml`](001-example.yaml) to
    `releases/<version>.yaml` by hand, set each `source`/`target`, and run
-   `python hack/pin-charts.py releases/<version>.yaml` yourself before committing.
+   `uv run hack/pin-charts.py releases/<version>.yaml` yourself before committing.
 2. Get the release commit onto `main` the usual way (open a PR for the branch the
    scaffolder committed to, review the manifest + chart diff, merge). Because the
    pin already rode in with the commit, no separate auto-PR is opened.
@@ -127,6 +129,25 @@ never touch chart internals:
    pinned in the release commit; the publish job is gated on the image promotion).
    There are no separate `chart-*-v*` tags. To run it manually instead, use
    Actions → Run workflow on the tag, or pass the version explicitly.
+
+## Air-gapped bundle
+
+To install a release into an environment with no internet access, build a
+self-contained bundle from its manifest:
+
+```bash
+releases/bundle-release.py <version>          # -> dist/dataspace-bundle-<version>.tar.gz
+releases/bundle-release.py <version> --show   # just print the image inventory
+```
+
+The bundle packages both charts and the **first-party** images (multi-arch) and pushes
+them via `load-images.sh`. Upstream images are **not** redistributed: they are listed in
+`external-images.txt` and mirrored with `mirror-external.sh`. The rendered
+`values-airgap.yaml` overlay points first-party images at `__REGISTRY__` and upstream
+images at `__THIRDPARTY_REGISTRY__` (same by default, separable via
+`--third-party-registry`). See [`docs/airgapped-bundle.md`](../docs/airgapped-bundle.md)
+for the full procedure and [`bundle-config.yaml`](bundle-config.yaml) for the
+prerequisite/image/license config.
 
 ## Safety notes
 

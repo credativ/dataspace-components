@@ -71,7 +71,7 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          image: "{{ .Values.issuerDashboard.image.repository }}:{{ .Values.issuerDashboard.image.tag | default .Chart.AppVersion }}"
+          image: {{ include "common.image" (dict "image" .Values.issuerDashboard.image "context" $) | quote }}
           imagePullPolicy: {{ .Values.issuerDashboard.image.pullPolicy }}
           envFrom:
             - secretRef:

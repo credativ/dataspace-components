@@ -1,6 +1,6 @@
 title = "dataspace-components gitleaks config"
 
-# Keep gitleaks' full set of default rules; this file only adds an allowlist.
+# Keep gitleaks' full set of default rules; this file only adds allowlists.
 [extend]
 useDefault = true
 
@@ -8,11 +8,25 @@ useDefault = true
 # management API with the well-known throwaway dev key `changeit` as the
 # `x-api-key` header. It is not a real secret — the value is hardcoded purely so
 # the in-cluster kind test flow can talk to a connector deployed with the same
-# default. Allow only those exact lines; every other potential leak is still
-# caught by the default rules.
-[allowlist]
+# default. Allow only those exact lines.
+[[allowlists]]
 description = "Non-secret 'changeit' dev/test API key in local e2e Makefile recipes"
 regexTarget = "line"
 regexes = [
   '''x-api-key: changeit''',
+]
+
+# Documented, non-secret sample keys that appear in chart values and docs examples.
+# Matched against the leaked value itself (regexTarget = "match") so they are
+# allowlisted regardless of surrounding formatting / line:
+#   - "super-user"/"super-secret-key" is the EDC sample superuser (base64.base64),
+#     the same value already allowlisted for chart values via .gitleaksignore.
+#   - "user"/"pass" is a dummy superuserKey used only to satisfy `helm template`
+#     rendering in releases/bundle-release.py (image discovery).
+[[allowlists]]
+description = "Non-secret documented sample superuser / dummy test keys"
+regexTarget = "match"
+regexes = [
+  '''c3VwZXItdXNlcg==\.c3VwZXItc2VjcmV0LWtleQo=''',
+  '''dXNlcg==\.cGFzcwo=''',
 ]

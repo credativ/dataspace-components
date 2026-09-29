@@ -43,7 +43,7 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          image: "{{ .Values.identityHub.image.repository }}:{{ .Values.identityHub.image.tag | default .Chart.AppVersion }}"
+          image: {{ include "common.image" (dict "image" .Values.identityHub.image "context" $) | quote }}
           imagePullPolicy: {{ .Values.identityHub.image.pullPolicy }}
           envFrom:
             - secretRef:
