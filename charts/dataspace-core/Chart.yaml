@@ -3,7 +3,7 @@ name: dataspace-core
 description: A Helm to run the central dataspace services for edc based dataspaces
 
 type: application
-version: 0.1.0-preview-2
+version: 0.1.0-preview-3
 # Product version of the packaged application (own SemVer line, independent of
 # the upstream Eclipse EDC version, which is currently 0.14.1).
 appVersion: "0.1.0"

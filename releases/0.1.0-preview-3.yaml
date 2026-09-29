@@ -1,0 +1,13 @@
+# Release manifest. See releases/001-example.yaml and releases/README.md.
+
+version: "0.1.0-preview-3"
+channel: preview
+
+images:
+  connector:          { source: 20260925T085745Z-main-e062dcff, target: 0.1.0-preview-3 }
+  identity-hub:       { source: 20260925T085745Z-main-e062dcff, target: 0.1.0-preview-3 }
+  issuerservice:      { source: 20260925T085745Z-main-e062dcff, target: 0.1.0-preview-3 }
+  edc-dashboard:      { source: 20260925T085746Z-main-e062dcff, target: 0.1.0-preview-3 }
+  issuer-dashboard:   { source: 20260911T083213Z-main-80b013eb, target: 0.1.0-preview-3 }
+  issuer-seeder:      { source: 20260911T171600Z-main-fdad79b4, target: 0.1.0-preview-3 }
+  participant-seeder: { source: 20260911T171600Z-main-fdad79b4, target: 0.1.0-preview-3 }
