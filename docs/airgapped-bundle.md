@@ -381,9 +381,7 @@ kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.i
 
 # The issued MembershipCredential in participant-a's Identity Hub (state 500 = ISSUED):
 B64=$(printf 'did:web:participant-a.example.com' | base64)
-kubectl run credq --rm -it --restart=Never --image=curlimages/curl:8.7.1 -n participant-a --command -- \
-  curl -s -H "x-api-key: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=" \
-  "http://edc-edc-connector-identity-hub:7081/api/identity/v1alpha/participants/$B64/credentials"
+kubectl run credq --rm -it --restart=Never --image=curlimages/curl:8.7.1 -n participant-a --command -- curl -s -H "x-api-key: c3VwZXItdXNlcg==.c3VwZXItc2VjcmV0LWtleQo=" "http://edc-edc-connector-identity-hub:7081/api/identity/v1alpha/participants/$B64/credentials"
 ```
 
 ### 6.6 Clean up
