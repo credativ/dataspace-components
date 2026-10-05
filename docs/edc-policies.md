@@ -28,7 +28,7 @@ Further official documentation:
 
 ## Registered Constraint Keys
 
-Exactly **three** constraint keys are implemented in the system. Only these are evaluated by EDC — all other constraints are silently ignored.
+Exactly **three** constraint keys are implemented in the system. The Management API rejects a policy definition whose `leftOperand` is none of these with `400` (`leftOperand '...' is not bound to any scopes` / `... not bound to any functions`).
 
 ### 1. `MembershipCredential`
 
