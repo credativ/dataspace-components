@@ -708,6 +708,19 @@ ASSET_TRANSFER_INTERVAL ?= 3
 # never equal this value. Proves the gate actually filters, not just exists.
 WRONG_DID := did:web:not-a-real-participant.example.com
 
+# Dashboard policy templates (edc-dashboard/policy-templates). They are sent
+# to the EDC unmodified, so the e2e flow uses the shipped files directly:
+# verify-policy-templates checks that each one is accepted, provision-assets /
+# verify-asset-exchange check that they gate negotiations and the catalog.
+POLICY_TEMPLATES_DIR := edc-dashboard/policy-templates
+# Shell function for recipes: render <template> <policy-id> [<partner-did>]
+# substitutes the placeholders the dashboard fills in and compacts the result
+# (jq runs in the e2e-transfer-debug pod - no host jq required).
+RENDER_POLICY_TEMPLATE = render() { \
+		sed -e "s|\$${POLICY_ID}|$$2|g" -e "s|\$${PARTNER_DID}|$${3:-}|g" "$$1" \
+			| kubectl exec -i -n $(EDC_NAMESPACE) e2e-transfer-debug -- jq -c .; \
+	};
+
 e2e-vc-transfer: check-tools images kind-cluster kind-load cluster-prereqs charts-deps \
         e2e-vc-certs-b ingress-nginx patch-coredns
 	# Same single-recursive-$(MAKE)-call requirement as e2e-vc's own recipe
@@ -766,6 +779,7 @@ provision-assets:
 	kubectl cp $(CERT_DIR)/ca.pem $(EDC_NAMESPACE)/e2e-transfer-debug:/tmp/ca.pem
 	@mgmt=http://$(EDC_MGMT_SVC)/management; \
 	dbg() { kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
+	dbgi() { kubectl exec -i -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
 	post() { \
 		path="$$1"; body="$$2"; \
 		code=$$(dbg curl -sS -o /dev/null -w '%{http_code}' -X POST "$$mgmt/v3/$$path" \
@@ -791,6 +805,25 @@ provision-assets:
 		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"e2e-cd-did-b","@type":"ContractDefinition","accessPolicyId":"e2e-policy-did-b","contractPolicyId":"e2e-policy-did-b","assetsSelector":{"@type":"Criterion","operandLeft":"https://w3id.org/edc/v0.0.1/ns/id","operator":"=","operandRight":"e2e-asset-1"}}'; \
 	post contractdefinitions \
 		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"e2e-cd-did-wrong","@type":"ContractDefinition","accessPolicyId":"e2e-policy-open","contractPolicyId":"e2e-policy-did-wrong","assetsSelector":{"@type":"Criterion","operandLeft":"https://w3id.org/edc/v0.0.1/ns/id","operator":"=","operandRight":"e2e-asset-1"}}'; \
+	$(RENDER_POLICY_TEMPLATE) \
+	tpl=$(POLICY_TEMPLATES_DIR); \
+	post policydefinitions "$$(render $$tpl/free-for-all.json e2e-tpl-free)"; \
+	post policydefinitions "$$(render $$tpl/require-membership.json e2e-tpl-member)"; \
+	post policydefinitions "$$(render $$tpl/require-membership.json e2e-tpl-member-neg \
+		| dbgi jq -c '.policy.permission[0].constraint.rightOperand = "inactive"')"; \
+	post policydefinitions "$$(render $$tpl/require-partner-did.json e2e-tpl-did-b $(E2E_PARTICIPANT_DID_B))"; \
+	post policydefinitions "$$(render $$tpl/require-partner-did.json e2e-tpl-did-wrong $(WRONG_DID))"; \
+	cd_tpl() { \
+		post contractdefinitions '{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"'"$$1"'","@type":"ContractDefinition","accessPolicyId":"'"$$2"'","contractPolicyId":"'"$$3"'","assetsSelector":{"@type":"Criterion","operandLeft":"https://w3id.org/edc/v0.0.1/ns/id","operator":"=","operandRight":"e2e-asset-1"}}'; \
+	}; \
+	cd_tpl e2e-cd-tpl-free           e2e-policy-open      e2e-tpl-free; \
+	cd_tpl e2e-cd-tpl-member         e2e-policy-open      e2e-tpl-member; \
+	cd_tpl e2e-cd-tpl-member-neg     e2e-policy-open      e2e-tpl-member-neg; \
+	cd_tpl e2e-cd-tpl-did-b          e2e-policy-open      e2e-tpl-did-b; \
+	cd_tpl e2e-cd-tpl-did-wrong      e2e-policy-open      e2e-tpl-did-wrong; \
+	cd_tpl e2e-cd-tpl-acc-did-b      e2e-tpl-did-b        e2e-policy-open; \
+	cd_tpl e2e-cd-tpl-acc-did-wrong  e2e-tpl-did-wrong    e2e-policy-open; \
+	cd_tpl e2e-cd-tpl-acc-member-neg e2e-tpl-member-neg   e2e-policy-open; \
 	echo "provisioning OK"
 
 # The dashboard's policy templates are plain files posted verbatim to the
@@ -800,14 +833,13 @@ provision-assets:
 # to participant-a's Management API; anything but 200 fails. Each policy is
 # deleted before and after, so reruns stay idempotent. Reuses the
 # e2e-transfer-debug pod created by provision-assets.
-POLICY_TEMPLATES_DIR := edc-dashboard/policy-templates
-
 verify-policy-templates:
 	@mgmt=http://$(EDC_MGMT_SVC)/management/v3/policydefinitions; \
 	dbg() { kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
+	$(RENDER_POLICY_TEMPLATE) \
 	for tpl in $(POLICY_TEMPLATES_DIR)/*.json; do \
-		name=$$(basename "$$tpl" .json); id="e2e-tpl-$$name"; \
-		body=$$(sed -e "s|\$${POLICY_ID}|$$id|g" -e "s|\$${PARTNER_DID}|$(E2E_PARTICIPANT_DID_B)|g" "$$tpl" | jq -c .) || { \
+		name=$$(basename "$$tpl" .json); id="e2e-tplcheck-$$name"; \
+		body=$$(render "$$tpl" "$$id" "$(E2E_PARTICIPANT_DID_B)") || { \
 			echo "FAILED: $$tpl is not valid JSON"; exit 1; }; \
 		if printf '%s' "$$body" | grep -q '\$${'; then \
 			echo "FAILED: $$tpl has a placeholder unknown to this check: $$(printf '%s' "$$body" | grep -o '\$${[A-Z0-9_]*}' | sort -u | tr '\n' ' ')"; \
@@ -842,6 +874,13 @@ verify-policy-templates:
 # EDR token in the Authorization header, NOT "Bearer "-prefixed like the
 # DSP/Management APIs - a "Bearer " prefix here fails with "Failed to
 # decode token".
+# The e2e-cd-tpl-* scenarios use policies rendered from the dashboard policy
+# templates: as contract policy they must let participant-b's negotiation
+# through (free-for-all, require-membership, require-partner-did with b's DID)
+# or reject it (require-partner-did with WRONG_DID, require-membership with
+# rightOperand "inactive" - a negative control proving the constraint is
+# evaluated); as access policy they must show or hide the offer in the
+# catalog. Negotiation only - the transfer path is already covered above.
 verify-asset-exchange: provision-assets
 	@dbg() { kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
 	dbgi() { kubectl exec -i -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
@@ -895,9 +934,27 @@ verify-asset-exchange: provision-assets
 		echo "fetched data: $$data"; \
 		case "$$data" in *"hello from e2e-asset-1"*) echo "PASS: transferred data matches expected content" ;; *) echo "FAIL: unexpected transferred data"; overall_ok=false ;; esac; \
 	}; \
+	check_catalog() { \
+		cd_id="$$1"; expect="$$2"; \
+		offer=$$(echo "$$catalog" | dbgi jq -c --arg cd "$$cd_id" \
+			'(.["dcat:dataset"] | if type=="array" then . else [.] end)[] | (.["odrl:hasPolicy"] | if type=="array" then . else [.] end)[] | select((.["@id"] | split(":")[0] | @base64d) == $$cd)' \
+			| head -n1); \
+		if [ -n "$$offer" ]; then got=visible; else got=hidden; fi; \
+		echo ""; echo "=== catalog: $$cd_id (expect $$expect) ==="; \
+		if [ "$$got" = "$$expect" ]; then echo "PASS: offer $$got in participant-b's catalog as expected"; \
+		else echo "FAIL: offer $$got in participant-b's catalog, expected $$expect"; overall_ok=false; fi; \
+	}; \
 	run_scenario e2e-cd-open FINALIZED true; \
 	run_scenario e2e-cd-did-b FINALIZED true; \
 	run_scenario e2e-cd-did-wrong TERMINATED false; \
+	run_scenario e2e-cd-tpl-free FINALIZED false; \
+	run_scenario e2e-cd-tpl-member FINALIZED false; \
+	run_scenario e2e-cd-tpl-member-neg TERMINATED false; \
+	run_scenario e2e-cd-tpl-did-b FINALIZED false; \
+	run_scenario e2e-cd-tpl-did-wrong TERMINATED false; \
+	check_catalog e2e-cd-tpl-acc-did-b visible; \
+	check_catalog e2e-cd-tpl-acc-did-wrong hidden; \
+	check_catalog e2e-cd-tpl-acc-member-neg hidden; \
 	kubectl delete pod e2e-transfer-debug -n $(EDC_NAMESPACE) --ignore-not-found --wait=false; \
 	echo ""; \
 	if [ "$$overall_ok" != "true" ]; then echo "verify-asset-exchange: FAILED"; exit 1; fi; \

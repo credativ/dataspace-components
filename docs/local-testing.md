@@ -351,6 +351,11 @@ recursive `$(MAKE)` call as core/participant-a, for the same
      policy gated on a DID participant-b does **not** hold — proves the
      negotiation is actively rejected, not just silently absent from the
      catalog.
+
+   It also renders the dashboard policy templates
+   (`edc-dashboard/policy-templates/`) into five `PolicyDefinition`s
+   (`e2e-tpl-*`) and binds them to `e2e-asset-1` in eight
+   `ContractDefinition`s (`e2e-cd-tpl-*`), see step 4.
 3. `verify-policy-templates` — renders every dashboard policy template in
    `edc-dashboard/policy-templates/` (`${POLICY_ID}` and `${PARTNER_DID}`
    substituted; any other placeholder fails the check) and POSTs it to
@@ -367,6 +372,26 @@ recursive `$(MAKE)` call as core/participant-a, for the same
    `HttpData-PULL` transfer to `STARTED`, fetches the EDR
    (`GET /v3/edrs/{id}/dataaddress`), and fetches the actual data through
    it, asserting the content matches.
+
+   The template-based contract definitions are checked for negotiation
+   outcome only (the transfer path is already covered above):
+
+   | Contract definition | Template (access / contract policy) | Expected |
+   |---|---|---|
+   | `e2e-cd-tpl-free` | open / `free-for-all` | `FINALIZED` |
+   | `e2e-cd-tpl-member` | open / `require-membership` | `FINALIZED` |
+   | `e2e-cd-tpl-member-neg` | open / `require-membership` with `rightOperand` `"inactive"` | `TERMINATED` |
+   | `e2e-cd-tpl-did-b` | open / `require-partner-did` with participant-b's DID | `FINALIZED` |
+   | `e2e-cd-tpl-did-wrong` | open / `require-partner-did` with `WRONG_DID` | `TERMINATED` |
+   | `e2e-cd-tpl-acc-did-b` | `require-partner-did` with participant-b's DID / open | offer visible in catalog |
+   | `e2e-cd-tpl-acc-did-wrong` | `require-partner-did` with `WRONG_DID` / open | offer hidden in catalog |
+   | `e2e-cd-tpl-acc-member-neg` | `require-membership` with `"inactive"` / open | offer hidden in catalog |
+
+   The `"inactive"` variant is a negative control: participant-b holds a
+   `MembershipCredential`, so only a rejection proves the constraint is
+   evaluated. A participant without any `MembershipCredential` is not part
+   of the setup and therefore not tested. `empty-skeleton` is only checked
+   by `verify-policy-templates`; a policy without rules permits everyone.
 
 **What it tests, and what it still doesn't:** a real, policy-gated DSP
 negotiation and `HttpData-PULL` transfer between two independently-identified
