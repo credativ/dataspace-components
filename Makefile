@@ -755,6 +755,13 @@ provision-assets:
 	kubectl -n $(EDC_NAMESPACE) wait --for=condition=Ready pod/e2e-asset-source --timeout=60s
 	kubectl -n $(EDC_NAMESPACE) get svc e2e-asset-source >/dev/null 2>&1 || \
 		kubectl -n $(EDC_NAMESPACE) expose pod e2e-asset-source --port=80 --name=e2e-asset-source
+	# verify-asset-exchange deletes the debug pod with --wait=false; a rerun
+	# right after it would otherwise reuse the still-terminating pod and lose
+	# it mid-run.
+	@if [ -n "$$(kubectl -n $(EDC_NAMESPACE) get pod e2e-transfer-debug -o jsonpath='{.metadata.deletionTimestamp}' 2>/dev/null)" ]; then \
+		echo "e2e-transfer-debug is terminating, waiting for it to be gone..."; \
+		kubectl -n $(EDC_NAMESPACE) wait --for=delete pod/e2e-transfer-debug --timeout=120s; \
+	fi
 	kubectl -n $(EDC_NAMESPACE) get pod e2e-transfer-debug >/dev/null 2>&1 || \
 		kubectl -n $(EDC_NAMESPACE) run e2e-transfer-debug --image=alpine:3.20 --restart=Never \
 			--command -- sh -c "apk add --no-cache curl jq >/tmp/apk.log 2>&1; sleep 3600"
