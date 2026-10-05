@@ -1,13 +1,11 @@
 {
-  "@context": {
-    "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
-    "odrl": "http://www.w3.org/ns/odrl/2/"
-  },
+  "@context": ["https://w3id.org/edc/connector/management/v0.0.1"],
+  "@type": "PolicyDefinition",
   "@id": "${POLICY_ID}",
   "policy": {
     "@type": "Set",
-    "odrl:permission": [
-      { "odrl:action": "use" }
+    "permission": [
+      { "action": "use" }
     ]
   }
 }
