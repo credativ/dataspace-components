@@ -351,7 +351,15 @@ recursive `$(MAKE)` call as core/participant-a, for the same
      policy gated on a DID participant-b does **not** hold — proves the
      negotiation is actively rejected, not just silently absent from the
      catalog.
-3. `verify-asset-exchange` — from participant-b (consumer), fetches
+3. `verify-policy-templates` — renders every dashboard policy template in
+   `edc-dashboard/policy-templates/` (`${POLICY_ID}` and `${PARTNER_DID}`
+   substituted; any other placeholder fails the check) and POSTs it to
+   participant-a's Management API, failing on any response other than
+   `200`. The dashboard sends templates to the EDC unmodified, so this is
+   the only check that a shipped template is accepted. It only covers
+   creation, not policy evaluation. Each test policy (`e2e-tpl-<name>`) is
+   deleted again afterwards.
+4. `verify-asset-exchange` — from participant-b (consumer), fetches
    participant-a's catalog once, then for each of the three contract
    definitions: extracts the matching offer, submits a `ContractRequest`,
    polls until `FINALIZED`/`TERMINATED` and asserts the expected outcome;

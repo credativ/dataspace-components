@@ -193,6 +193,8 @@ help:
 	@echo "  verify-vc-issuance         Poll for MembershipCredential; requires seeded e2e-vc setup"
 	@echo "  provision-assets           Create synthetic source, asset, policies and contracts;"
 	@echo "                             requires e2e-vc-transfer setup and local TLS CA"
+	@echo "  verify-policy-templates    POST every dashboard policy template to the EDC;"
+	@echo "                             requires provision-assets (debug pod)"
 	@echo "  verify-asset-exchange       Provision assets, then test catalog/negotiation/transfer;"
 	@echo "                             requires both participants with issued credentials"
 	@echo ""
@@ -696,7 +698,7 @@ verify-vc-issuance:
 # docs/local-testing.md and docs/edc-policies.md (HolderIdentifier).
 #
 
-.PHONY: e2e-vc-transfer provision-assets verify-asset-exchange
+.PHONY: e2e-vc-transfer provision-assets verify-policy-templates verify-asset-exchange
 
 ASSET_TRANSFER_TIMEOUT  ?= 90
 ASSET_TRANSFER_INTERVAL ?= 3
@@ -719,6 +721,7 @@ e2e-vc-transfer: check-tools images kind-cluster kind-load cluster-prereqs chart
 			VC_CHECK_SVC=$(IDENTITY_HUB_SVC_B) VC_CHECK_SECRET=$(EDC_RELEASE_B)-edc-connector-participant-seeder-config; \
 	fi
 	$(MAKE) provision-assets
+	$(MAKE) verify-policy-templates
 	$(MAKE) verify-asset-exchange
 	@echo ""
 	@echo "e2e-vc-transfer OK on kind cluster '$(KIND_CLUSTER)'."
@@ -789,6 +792,40 @@ provision-assets:
 	post contractdefinitions \
 		'{"@context":["https://w3id.org/edc/connector/management/v0.0.1"],"@id":"e2e-cd-did-wrong","@type":"ContractDefinition","accessPolicyId":"e2e-policy-open","contractPolicyId":"e2e-policy-did-wrong","assetsSelector":{"@type":"Criterion","operandLeft":"https://w3id.org/edc/v0.0.1/ns/id","operator":"=","operandRight":"e2e-asset-1"}}'; \
 	echo "provisioning OK"
+
+# The dashboard's policy templates are plain files posted verbatim to the
+# Management API - nothing else in the e2e flow uses them, so a template the
+# EDC rejects would otherwise go unnoticed. Renders every template (known
+# placeholders substituted, any other placeholder fails the check) and POSTs it
+# to participant-a's Management API; anything but 200 fails. Each policy is
+# deleted before and after, so reruns stay idempotent. Reuses the
+# e2e-transfer-debug pod created by provision-assets.
+POLICY_TEMPLATES_DIR := edc-dashboard/policy-templates
+
+verify-policy-templates:
+	@mgmt=http://$(EDC_MGMT_SVC)/management/v3/policydefinitions; \
+	dbg() { kubectl exec -n $(EDC_NAMESPACE) e2e-transfer-debug -- "$$@"; }; \
+	for tpl in $(POLICY_TEMPLATES_DIR)/*.json; do \
+		name=$$(basename "$$tpl" .json); id="e2e-tpl-$$name"; \
+		body=$$(sed -e "s|\$${POLICY_ID}|$$id|g" -e "s|\$${PARTNER_DID}|$(E2E_PARTICIPANT_DID_B)|g" "$$tpl" | jq -c .) || { \
+			echo "FAILED: $$tpl is not valid JSON"; exit 1; }; \
+		if printf '%s' "$$body" | grep -q '\$${'; then \
+			echo "FAILED: $$tpl has a placeholder unknown to this check: $$(printf '%s' "$$body" | grep -o '\$${[A-Z0-9_]*}' | sort -u | tr '\n' ' ')"; \
+			exit 1; \
+		fi; \
+		dbg curl -sS -o /dev/null -X DELETE "$$mgmt/$$id" -H "x-api-key: changeit" || true; \
+		resp=$$(dbg curl -sS -w '\n%{http_code}' -X POST "$$mgmt" \
+			-H "x-api-key: changeit" -H "Content-Type: application/json" -d "$$body"); \
+		code=$$(printf '%s' "$$resp" | tail -n1); \
+		echo "  $$name.json -> POST /v3/policydefinitions -> $$code"; \
+		if [ "$$code" != "200" ]; then \
+			echo "FAILED: EDC rejected policy template $$tpl - response body:"; \
+			printf '%s\n' "$$resp" | sed '$$d'; \
+			exit 1; \
+		fi; \
+		dbg curl -sS -o /dev/null -X DELETE "$$mgmt/$$id" -H "x-api-key: changeit"; \
+	done; \
+	echo "policy templates OK"
 
 # The real pass/fail signal for the asset-exchange test: drives participant
 # -b's Management API (consumer) through a full DSP catalog -> negotiation
