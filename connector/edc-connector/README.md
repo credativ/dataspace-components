@@ -6,7 +6,7 @@ Custom connector runtime for the EDC connector.
 
 ### MtlsClientCertExtension (currently inactive)
 
-`org.eclipse.edc.extension.mtls.MtlsClientCertExtension` — provided by module `:extensions:mtls-client-cert`
+`de.credativ.edc.extension.mtls.MtlsClientCertExtension` — provided by module `:extensions:mtls-client-cert`
 
 > **Status: not wired into this runtime.** The `:extensions:mtls-client-cert` module is **not**
 > referenced as a `runtimeOnly(...)` dependency in this runtime's `build.gradle.kts`, so the

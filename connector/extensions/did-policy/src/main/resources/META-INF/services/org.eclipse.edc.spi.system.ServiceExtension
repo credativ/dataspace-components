@@ -11,4 +11,4 @@
 #       credativ GmbH - initial API and implementation
 #
 
-org.eclipse.edc.extension.didpolicy.DidPolicyExtension
+de.credativ.edc.extension.didpolicy.DidPolicyExtension

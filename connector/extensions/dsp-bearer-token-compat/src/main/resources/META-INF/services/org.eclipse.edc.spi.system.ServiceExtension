@@ -1,2 +1,2 @@
-org.eclipse.edc.demo.dcp.compat.ProtocolFilterExtension
-org.eclipse.edc.demo.dcp.compat.OkHttpInterceptorExtension
+de.credativ.edc.extension.compat.ProtocolFilterExtension
+de.credativ.edc.extension.compat.OkHttpInterceptorExtension

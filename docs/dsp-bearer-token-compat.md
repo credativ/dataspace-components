@@ -89,10 +89,10 @@ The fix lives in the dedicated module `extensions/dsp-bearer-token-compat`.
 
 | Class | Package | Purpose |
 |---|---|---|
-| `AuthRequestFilter` | `org.eclipse.edc.demo.dcp.compat` | `ContainerRequestFilter` that adds the `Bearer ` prefix to inbound DSP requests |
-| `OkHttpInterceptor` | `org.eclipse.edc.demo.dcp.compat` | `okhttp3.Interceptor` that strips the `Bearer ` prefix from outbound DSP requests |
-| `ProtocolFilterExtension` | `org.eclipse.edc.demo.dcp.compat` | `ServiceExtension` that registers `AuthRequestFilter` on the PROTOCOL API context |
-| `OkHttpInterceptorExtension` | `org.eclipse.edc.demo.dcp.compat` | `ServiceExtension` that wraps the injected `OkHttpClient` with `OkHttpInterceptor` |
+| `AuthRequestFilter` | `de.credativ.edc.extension.compat` | `ContainerRequestFilter` that adds the `Bearer ` prefix to inbound DSP requests |
+| `OkHttpInterceptor` | `de.credativ.edc.extension.compat` | `okhttp3.Interceptor` that strips the `Bearer ` prefix from outbound DSP requests |
+| `ProtocolFilterExtension` | `de.credativ.edc.extension.compat` | `ServiceExtension` that registers `AuthRequestFilter` on the PROTOCOL API context |
+| `OkHttpInterceptorExtension` | `de.credativ.edc.extension.compat` | `ServiceExtension` that wraps the injected `OkHttpClient` with `OkHttpInterceptor` |
 
 ### `AuthRequestFilter` logic
 

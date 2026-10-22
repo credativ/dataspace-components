@@ -6,7 +6,7 @@ Custom Identity Hub runtime for the DCP demo.
 
 ### MtlsExtension (currently inactive)
 
-`org.eclipse.edc.demo.dcp.ih.MtlsExtension`
+`de.credativ.edc.identityhub.mtls.MtlsExtension`
 
 > **Status: not registered / not loaded.** The class exists but is **not** listed in
 > `src/main/resources/META-INF/services/org.eclipse.edc.spi.system.ServiceExtension` (which only
