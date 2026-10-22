@@ -229,8 +229,7 @@ releases it carries a running pre-release suffix (`X.Y.Z-preview-N` / `X.Y.Z-rc-
 and `latest` is not moved.
 
 > **Not published as images:** `seeders/provider-seeder` runs as a bare script (no
-> Dockerfile); `connector/registrationservice/` and the `seeders/*/web/` Dockerfiles are
-> not wired into any workflow. See [`local-testing.md`](local-testing.md).
+> Dockerfile); the `seeders/*/web/` Dockerfiles are not wired into any workflow. See [`local-testing.md`](local-testing.md).
 
 ### Helm charts (OCI)
 

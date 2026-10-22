@@ -269,8 +269,7 @@ seeders-build: check-docker
 
 #
 # images - the 7 images that are ever actually published/deployed.
-# Deliberately excludes registrationservice (dead, not in any publish
-# workflow or chart), provider-seeder (no Dockerfile), and */web/Dockerfile
+# Deliberately excludes provider-seeder (no Dockerfile) and */web/Dockerfile
 # (unused companion UIs).
 #
 
