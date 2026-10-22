@@ -1,4 +1,6 @@
 # syntax=docker/dockerfile:1
+# SPDX-License-Identifier: Apache-2.0
+
 # NOTE: the code doesn't work with node 25.0.0
 ARG NODE_VERSION=24.10.0-trixie-slim
 

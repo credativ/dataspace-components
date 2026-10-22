@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 suite: "dataspace-core otlpEndpoint derivation (dataspace-core.otlpEndpoint helper)"
 
 templates:

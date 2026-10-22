@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 # -buster is required to have apt available
 FROM openjdk:17-slim-buster
 

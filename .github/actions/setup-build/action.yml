@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 name: "Setup Gradle"
 description: "Set up the JDK and Gradle (with dependency/wrapper caching)"
 runs:

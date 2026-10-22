@@ -1,3 +1,5 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{- if .Values.participantSeeder.autoSeed.enabled }}
 {{- $hasRequests := .Values.participantSeeder.definitions.requests }}
 apiVersion: batch/v1

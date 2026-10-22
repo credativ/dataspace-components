@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { buildApp } from './app.js';
 import { pool } from './db/client.js';
 import { runMigrations } from './db/migrate.js';

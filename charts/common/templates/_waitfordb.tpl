@@ -1,3 +1,5 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{/*
 common.waitForPostgres - initContainer that blocks until a CNPG "-rw" Service
 accepts TCP connections on port 5432, so the main container never races the

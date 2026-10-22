@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { FastifyInstance } from 'fastify';
 import { authRoutes } from './auth.js';
 import { edcRoutes } from './edc.js';

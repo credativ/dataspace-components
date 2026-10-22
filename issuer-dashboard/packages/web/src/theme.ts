@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Card, NavLink, createTheme, type MantineColorsTuple } from '@mantine/core';
 
 // credativ brand red (mark ≈ #e2001a) as a 10-step Mantine scale (0 = lightest).

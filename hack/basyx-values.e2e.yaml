@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 # Lean overlay for the official BaSyx **Go** umbrella chart (basyx/basyx).
 # Deploys ONLY the Go AAS Environment (which bundles the AAS + Submodel +
 # ConceptDescription APIs in one service on :8082), backed by a single-instance

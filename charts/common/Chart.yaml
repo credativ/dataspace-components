@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 apiVersion: v2
 name: common
 description: Library chart with shared template helpers for the dataspace-components charts

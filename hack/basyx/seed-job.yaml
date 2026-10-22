@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 # Seeds the BaSyx AAS Environment with demo AAS content for the dashboard's
 # asset picker. Applied by `make basyx-seed` after the demo files have been
 # turned into the `basyx-demo-seed` ConfigMap. Idempotent: 409 (already exists)

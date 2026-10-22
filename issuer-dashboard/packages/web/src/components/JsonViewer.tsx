@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { ActionIcon, Code, Collapse, CopyButton, Group, Paper, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconCheck, IconChevronRight, IconCopy } from '@tabler/icons-react';

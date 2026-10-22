@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 # Example release manifest — copy this to releases/<version>.yaml, adjust the
 # values, and remove comments as you like. This file is documentation only and
 # is never promoted itself.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { ApiResult, CreateAssetInput, RequestTrace } from '@edc-dashboard/shared';
 import axios from 'axios';
 import { v5 as uuidv5 } from 'uuid';

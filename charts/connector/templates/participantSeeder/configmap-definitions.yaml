@@ -1,3 +1,5 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{- if and (or .Values.participantSeeder.enabled .Values.participantSeeder.autoSeed.enabled) .Values.participantSeeder.definitions.requests }}
 ---
 apiVersion: v1

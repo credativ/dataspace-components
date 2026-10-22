@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Textarea, type TextareaProps } from '@mantine/core';
 
 interface JsonEditorProps extends Omit<TextareaProps, 'value' | 'onChange' | 'styles'> {

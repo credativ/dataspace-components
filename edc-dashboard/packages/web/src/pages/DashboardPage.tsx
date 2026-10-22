@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Alert, Badge, Button, Card, Group, Modal, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, Title, useComputedColorScheme } from '@mantine/core';
 import { BarChart, DonutChart } from '@mantine/charts';
 import { useDisclosure, useDocumentVisibility } from '@mantine/hooks';

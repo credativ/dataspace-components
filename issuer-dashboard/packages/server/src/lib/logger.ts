@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Service-layer logger. The Fastify/pino instance is not reachable from the
  * (request-agnostic) service modules, so `setUpstreamLogger` wires it in once at

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { FastifyBaseLogger } from 'fastify';
 import { env } from '../env.js';
 import { countUsers, createUser } from '../services/userService.js';

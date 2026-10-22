@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { AgreementDto, ApiResult } from '@edc-dashboard/shared';
 import axios from 'axios';
 import { desc, eq } from 'drizzle-orm';

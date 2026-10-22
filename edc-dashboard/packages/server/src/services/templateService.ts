@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { CredentialRequestTemplateDto, CredentialRequestTemplateInput } from '@edc-dashboard/shared';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';

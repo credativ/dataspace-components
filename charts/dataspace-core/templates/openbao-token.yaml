@@ -1,2 +1,4 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{- /* openbao-token.yaml removed: token is now generated on-the-fly by the OpenBao postStart hook
    and stored in the openbao-credentials Secret under key EDC_VAULT_HASHICORP_TOKEN. */ -}}

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { FastifyReply } from 'fastify';
 import { ZodError, type ZodTypeAny, type z } from 'zod';
 

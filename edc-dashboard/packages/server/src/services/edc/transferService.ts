@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { ApiResult, RequestTrace, StartTransferInput, TransferAction } from '@edc-dashboard/shared';
 import axios, { type AxiosError } from 'axios';
 import { env } from '../../env.js';

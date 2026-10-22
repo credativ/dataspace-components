@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { CopyId } from '../components/CopyId';
 import type { DetailField } from '../components/DetailView';
 import { edcId, edcProps, type EdcRecord } from './edc';

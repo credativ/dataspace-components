@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 # Release manifest. See releases/001-example.yaml and releases/README.md.
 
 version: "0.1.0-preview-3"

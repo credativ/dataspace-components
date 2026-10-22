@@ -1,3 +1,5 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{- if and .Values.edcDashboard.enabled .Values.edcDashboard.httpRoute.enabled }}
 {{- $fullName := include "edc-connector-edc-dashboard.fullname" . -}}
 {{- $svcPort := .Values.edcDashboard.service.port -}}

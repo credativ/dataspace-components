@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Alert, Badge, Button, Group, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
 import { useDisclosure, useDocumentVisibility } from '@mantine/hooks';
 import { IconAlertTriangle, IconBan, IconPlayerPause, IconPlayerPlay, IconServerOff } from '@tabler/icons-react';

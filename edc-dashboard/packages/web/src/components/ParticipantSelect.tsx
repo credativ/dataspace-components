@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Select } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { identityHubApi } from '../api';

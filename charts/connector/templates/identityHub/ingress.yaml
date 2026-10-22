@@ -1,3 +1,5 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{- if .Values.ingress.enabled -}}
 {{- $hostname := .Values.identityHub.ingress.hostname | default .Values.ingress.hostname -}}
 apiVersion: networking.k8s.io/v1

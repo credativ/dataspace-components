@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * EDC service layer. `edcService.ts` was split into cohesive per-domain modules;
  * this barrel keeps route imports compact and preserves the original public API.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 # Configuration for releases/bundle-release.py — the air-gapped release bundle
 # generator. Holds the things that cannot be derived by rendering the two product
 # charts: the prerequisite charts installed alongside them (CNPG operator,

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 name: Snapshot edc-dashboard image
 
 # Intermediate (snapshot) build: every push to main that touches the dashboard

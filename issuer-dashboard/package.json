@@ -1,6 +1,7 @@
 {
   "name": "issuer-dashboard",
   "version": "1.0.0",
+  "license": "Apache-2.0",
   "private": true,
   "description": "Issuer Service seeding dashboard (server + SPA)",
   "type": "module",

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import 'dotenv/config';
 
 /** Normalize BASE_PATH: strip trailing slashes so it can be concatenated safely. */

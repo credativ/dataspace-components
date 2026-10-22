@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { CreateUserInput, UpdateUserInput, UserDto } from '@issuer-dashboard/shared';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';

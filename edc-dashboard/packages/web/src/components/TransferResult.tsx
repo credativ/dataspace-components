@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Alert, Button, Code, CopyButton, Group, Stack, Text, Tooltip } from '@mantine/core';
 import { IconCheck, IconCopy, IconDownload, IconServer } from '@tabler/icons-react';
 import type { ApiResult } from '@edc-dashboard/shared';

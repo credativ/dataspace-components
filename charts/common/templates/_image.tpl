@@ -1,3 +1,5 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{/*
 common.image — render a fully qualified reference for a first-party image.
 
