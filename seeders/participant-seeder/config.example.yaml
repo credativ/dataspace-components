@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 participant:
   # API key for authentication against the identity hub
   key: "your-api-key-here"

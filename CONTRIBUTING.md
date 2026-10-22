@@ -45,3 +45,5 @@ Do not open a public issue for security vulnerabilities — see [`SECURITY.md`](
 ## License
 
 By contributing, you agree that your contributions will be licensed under the Apache License 2.0 (see [`LICENSE`](LICENSE)).
+
+New source and config files need an `SPDX-License-Identifier: Apache-2.0` header. CI checks this with [`hack/spdx-headers.py`](hack/spdx-headers.py); run `python hack/spdx-headers.py --fix` to add missing headers.

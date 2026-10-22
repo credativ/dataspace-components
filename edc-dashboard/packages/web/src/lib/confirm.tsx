@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 

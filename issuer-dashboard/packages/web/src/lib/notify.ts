@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { notifications } from '@mantine/notifications';
 import { AxiosError } from 'axios';
 

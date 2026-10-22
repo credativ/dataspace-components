@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 /** Helpers for reading IdentityHub records whose shapes vary by API version. */
 
 export type IhRecord = Record<string, unknown>;

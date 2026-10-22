@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { IssuerConfigDto } from '@issuer-dashboard/shared';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';

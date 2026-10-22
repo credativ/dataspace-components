@@ -1,3 +1,4 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
 
 {{/*
 {{ include "common.ingress.class" ( dict "ingress" .Values.path.to.ingress "context" $) }}

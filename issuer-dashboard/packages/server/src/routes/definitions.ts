@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { DEFINITION_RESOURCE_TYPES, definitionTemplateSchema, type DefinitionResourceType } from '@issuer-dashboard/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { parseOr400 } from '../lib/validate.js';

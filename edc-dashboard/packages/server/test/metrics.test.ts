@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import axios from "axios";
 import { getEDCMetrics } from "../src/services/edc/metricsService.js";

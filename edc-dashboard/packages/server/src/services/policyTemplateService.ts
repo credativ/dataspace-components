@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { PolicyTemplateDto } from '@edc-dashboard/shared';
 import fs from 'node:fs';
 import path from 'node:path';

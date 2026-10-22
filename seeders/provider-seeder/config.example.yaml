@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 provider:
   # API key for authentication against the EDC management API
   key: "changeit"

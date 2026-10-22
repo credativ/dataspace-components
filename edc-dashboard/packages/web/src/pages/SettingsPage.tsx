@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Alert, Button, Card, Center, Group, List, Loader, Stack, TextInput, Title, Text, ThemeIcon } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconCircleCheck, IconCircleX, IconPlugConnected } from '@tabler/icons-react';

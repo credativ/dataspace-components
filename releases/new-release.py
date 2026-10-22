@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+
 """Interactively scaffold a new release manifest under releases/.
 
 Queries GHCR (via `gh api`) for the images that have actually been built and
@@ -231,6 +233,8 @@ def build_manifest(version, channel, images):
     applied by hack/pin-charts.py."""
     w = max(len(i) + 1 for i in images)  # width for "name:" column
     lines = [
+        "# SPDX-License-Identifier: Apache-2.0",
+        "",
         "# Release manifest. See releases/001-example.yaml and releases/README.md.",
         "",
         f'version: "{version}"',

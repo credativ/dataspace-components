@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 FROM eclipse-temurin:17
 
 ARG JAR=./identity-hub/build/libs/identity-hub.jar

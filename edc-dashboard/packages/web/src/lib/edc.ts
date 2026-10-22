@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 /** Helpers for reading EDC JSON-LD records whose keys may be namespaced. */
 
 export type EdcRecord = Record<string, unknown>;

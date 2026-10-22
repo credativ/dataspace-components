@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 name: "Run tests"
 description: "Run tests and archive test results for subsequent publication"
 inputs:

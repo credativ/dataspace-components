@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { env } from '../env.js';

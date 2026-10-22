@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Validated categorical palette (dataviz skill reference instance). Fixed slot
 // order is the CVD-safety mechanism — do not reorder. Light/dark are the same
 // eight hues stepped for each surface.

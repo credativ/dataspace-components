@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 /** Helpers for reading Issuer Service records whose shapes vary by API version. */
 
 export type IhRecord = Record<string, any>;

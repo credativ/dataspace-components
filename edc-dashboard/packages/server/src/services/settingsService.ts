@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { SettingsDto, SettingsInput } from '@edc-dashboard/shared';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';

@@ -151,3 +151,10 @@ Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 ## License
 
 Apache License 2.0 — see [`LICENSE`](LICENSE).
+
+### Trademarks
+
+The credativ name and logo (`edc-dashboard/packages/web/public/credativ-logo.png`,
+`issuer-dashboard/packages/web/public/credativ-logo.png`) belong to credativ GmbH and are
+not licensed under the Apache License 2.0 (see section 6 of the license). If you
+redistribute a modified version of the dashboards, replace the logo with your own.

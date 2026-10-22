@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { Accordion, Badge, Code, Group, Text } from '@mantine/core';
 import type { RequestTrace } from '@edc-dashboard/shared';
 

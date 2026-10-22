@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import axios, { type AxiosError } from 'axios';
 
 /** Resolve a did:web DID document by fetching its well-known / path-based did.json. */

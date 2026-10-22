@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import type { BasyxFetchInput } from '@edc-dashboard/shared';
 import axios from 'axios';
 import { env } from '../../env.js';

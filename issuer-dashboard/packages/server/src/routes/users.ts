@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import { createUserSchema, updateUserSchema } from '@issuer-dashboard/shared';
 import type { FastifyInstance } from 'fastify';
 import { parseOr400 } from '../lib/validate.js';

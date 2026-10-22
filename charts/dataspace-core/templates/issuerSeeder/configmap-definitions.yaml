@@ -1,3 +1,5 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+
 {{- $hasParticipants := .Values.issuerSeeder.definitions.participants }}
 {{- $hasAttestations := .Values.issuerSeeder.definitions.attestations }}
 {{- $hasCredentials := .Values.issuerSeeder.definitions.credentials }}

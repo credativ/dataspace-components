@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 name: Snapshot seeder images
 
 # Intermediate (snapshot) builds: every push to main that touches the seeders

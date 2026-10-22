@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 import axios, { type AxiosError, type Method } from 'axios';
 import fs from 'node:fs';
 import https from 'node:https';

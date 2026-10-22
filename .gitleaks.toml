@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 title = "dataspace-components gitleaks config"
 
 # Keep gitleaks' full set of default rules; this file only adds allowlists.
