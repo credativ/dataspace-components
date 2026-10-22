@@ -144,6 +144,20 @@ Container images and Helm charts (OCI) are published to `ghcr.io/credativ/datasp
 | [`docs/architecture.md`](docs/architecture.md) | Detailed architecture diagrams (components, flows, Kubernetes, CI/CD) |
 | [Eclipse EDC Documentation](https://eclipse-edc.github.io/docs/) | Official EDC documentation |
 
+## Attribution
+
+Parts of the connector are derived from Eclipse EDC projects licensed under Apache-2.0. The original
+copyright headers are retained; upstream files changed by credativ carry a
+`credativ GmbH - modifications` note. Files taken over without a header (for example Dockerfiles and
+the Gradle version catalog) have been modified unless they are identical to the upstream version.
+Copyright holders and trademark notices are listed in [`NOTICE.md`](NOTICE.md).
+
+| Upstream | Files in this repository |
+|---|---|
+| [eclipse-edc/MinimumViableDataspace](https://github.com/eclipse-edc/MinimumViableDataspace) (release `0.14.1`) | `connector/extensions/dcp-impl/` (packages `org.eclipse.edc.demo.dcp.core`, `org.eclipse.edc.demo.dcp.policy`), `connector/extensions/did-example-resolver/`, `connector/extensions/superuser-seed/`, `connector/identity-hub/` (`IdentityHubExtension`, build file, service registration), `connector/issuerservice/` (attestation seeding, build file, service registration), `connector/resources/suppressions.xml` |
+| [eclipse-edc/Samples](https://github.com/eclipse-edc/Samples) | `connector/build.gradle.kts`, `connector/settings.gradle.kts`, `connector/resources/edc-checkstyle-config.xml`, `connector/edc-connector/` (`SeedVaultExtension`, build file) |
+| [Gradle](https://gradle.org) | Gradle wrapper: `connector/gradlew`, `connector/gradlew.bat`, `connector/gradle/wrapper/` |
+
 ## Contributing
 
 Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).

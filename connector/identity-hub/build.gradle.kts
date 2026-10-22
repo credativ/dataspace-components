@@ -9,6 +9,7 @@
 *
 *  Contributors:
 *       Bayerische Motoren Werke Aktiengesellschaft (BMW AG) - Initial API and Implementation
+*       credativ GmbH - modifications
 *
 */
 
