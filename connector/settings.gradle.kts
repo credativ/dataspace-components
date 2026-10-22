@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Fraunhofer-Gesellschaft zur Förderung der angewandten Forschung e.V. - initial API and implementation
+ *       credativ GmbH - modifications
  *
  */
 

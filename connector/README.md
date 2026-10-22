@@ -22,7 +22,6 @@ extensions](#extensions) below.
 | [`edc-connector/`](edc-connector/) | The dataspace connector: provider/consumer contract negotiation and data transfer (DSP, control plane, data plane). Built and deployed via the root [`Dockerfile`](Dockerfile). | [`edc-connector/README.md`](edc-connector/README.md), [Build & Run (local)](#build--run-local) |
 | [`identity-hub/`](identity-hub/) | DCP Identity Hub: manages this participant's Verifiable Credentials and responds to presentation requests. | [`identity-hub/README.md`](identity-hub/README.md) |
 | [`issuerservice/`](issuerservice/) | Issues Verifiable Credentials to participants (membership, dataprocessor, etc.) and manages credential/attestation definitions. | [`issuerservice/README.md`](issuerservice/README.md) |
-| [`registrationservice/`](registrationservice/) | EDC Registration Service runtime, bundling connector, Identity Hub, and registration-service extensions into one process. **Not part of the Gradle build** (not included in `settings.gradle.kts`) and not published as an image or deployed by the Helm charts — experimental, no dedicated docs yet. | — |
 
 ## Extensions
 

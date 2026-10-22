@@ -76,7 +76,7 @@ cleanly. It does **not** run the dashboard's own tests (it has none — see
   finishes in seconds (`UP-TO-DATE` everywhere).
 - First run downloads the whole Gradle/npm/pip dependency universe into fresh
   containers; measured on this repo, a cold Gradle build (edc-connector,
-  identity-hub, issuerservice, registrationservice, all extensions, ~40
+  identity-hub, issuerservice, all extensions, ~40
   Gradle test suites) takes on the order of minutes, a warm-cache rebuild
   ~2 minutes.
 - Build output (`connector/*/build/`, `edc-dashboard/node_modules/`) lands on the
@@ -111,10 +111,9 @@ The two dashboards and the two seeders run their own `npm ci`/`pip install`
 host-decoupled build for them. The three Java images copy a prebuilt jar, so
 they trigger `make build` first.
 
-Deliberately excluded, on purpose, not by oversight: `registrationservice`
-(has a Dockerfile but isn't in any publish workflow or deployed by any
-chart — dead), `provider-seeder` (no Dockerfile, runs as a bare script), and
-any `*/web/Dockerfile` (unused companion UIs).
+Deliberately excluded, on purpose, not by oversight: `provider-seeder` (no
+Dockerfile, runs as a bare script) and any `*/web/Dockerfile` (unused
+companion UIs).
 
 **What it tests:** that each Dockerfile still builds cleanly against the
 current source/jar, and implicitly (via the `build` dependency for the Java

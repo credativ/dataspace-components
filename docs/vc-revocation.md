@@ -28,7 +28,8 @@ The concrete implementation classes (`BitstringStatusListRevocationService`,
 `StatusList2021RevocationService`, both in `org.eclipse.edc:verifiable-credentials`) are already
 present transitively on the classpath at 0.14.1. Only the *registration* is missing.
 
-Our `connector/identity-hub` module is derived from `eclipse-edc/IdentityHub` but does not carry
+Our `connector/identity-hub` module is derived from the Identity Hub launcher in
+`eclipse-edc/MinimumViableDataspace` (built on `eclipse-edc/IdentityHub`) and does not carry
 over the registration extension that upstream IdentityHub added in
 [IdentityHub#428](https://github.com/eclipse-edc/IdentityHub/pull/428) — that's why our registry
 stays empty at 0.14.1. Upstream moved this registration into the Connector itself in
