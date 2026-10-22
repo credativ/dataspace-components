@@ -25,7 +25,7 @@ repositories {
 val edcVersion = libs.versions.edc
 
 allprojects {
-    apply(plugin = "$group.edc-build")
+    apply(plugin = "org.eclipse.edc.edc-build")
 
     configure<org.eclipse.edc.plugins.edcbuild.extensions.BuildExtension> {
         publish.set(false)
