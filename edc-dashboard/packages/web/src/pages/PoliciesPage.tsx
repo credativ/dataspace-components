@@ -33,9 +33,10 @@ function policyDetailFields(p: EdcRecord): DetailField[] {
 
 const SAMPLE = JSON.stringify(
   {
-    '@context': { '@vocab': 'https://w3id.org/edc/v0.0.1/ns/', odrl: 'http://www.w3.org/ns/odrl/2/' },
+    '@context': ['https://w3id.org/edc/connector/management/v0.0.1'],
+    '@type': 'PolicyDefinition',
     '@id': 'my-policy',
-    policy: { '@type': 'Set', 'odrl:permission': [] },
+    policy: { '@type': 'Set', permission: [] },
   },
   null,
   2,
