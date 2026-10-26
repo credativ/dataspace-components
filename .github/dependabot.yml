@@ -23,6 +23,13 @@ updates:
     open-pull-requests-limit: 5
     labels: ["dependencies", "javascript"]
 
+  - package-ecosystem: "npm"
+    directory: "/issuer-dashboard"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "javascript"]
+
   - package-ecosystem: "pip"
     directory: "/seeders/issuer-seeder"
     schedule:
@@ -52,6 +59,12 @@ updates:
 
   - package-ecosystem: "docker"
     directory: "/edc-dashboard"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies", "docker"]
+
+  - package-ecosystem: "docker"
+    directory: "/issuer-dashboard"
     schedule:
       interval: "weekly"
     labels: ["dependencies", "docker"]
