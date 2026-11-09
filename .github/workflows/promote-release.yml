@@ -66,7 +66,7 @@ jobs:
 
       # crane retags/copies OCI images by digest — multi-arch manifest lists are
       # preserved, and no image data is pulled or rebuilt.
-      - uses: imjasonh/setup-crane@v0.4
+      - uses: imjasonh/setup-crane@v0.7
 
       - name: Log in to GHCR
         run: crane auth login ghcr.io -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }}
