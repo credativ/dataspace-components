@@ -81,7 +81,7 @@ jobs:
           IMG="ghcr.io/credativ/dataspace-components/${{ matrix.image }}"
           echo "tags=${IMG}:${{ needs.meta.outputs.snapshot }},${IMG}:main" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: connector
           file: connector/${{ matrix.dockerfile }}
