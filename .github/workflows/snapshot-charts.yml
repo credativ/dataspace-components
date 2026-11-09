@@ -48,7 +48,7 @@ jobs:
         # dependency consumed via file://, never pushed on its own.
         chart: [connector, dataspace-core]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: azure/setup-helm@v4
 

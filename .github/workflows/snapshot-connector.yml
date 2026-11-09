@@ -55,7 +55,7 @@ jobs:
             gradle-task: issuerservice:build
             dockerfile: issuerservice/src/main/docker/Dockerfile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-build
 

@@ -46,7 +46,7 @@ jobs:
       matrix:
         seeder: [issuer-seeder, participant-seeder]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # QEMU/binfmt is required to build the linux/arm64 image on the amd64
       # runner — without it buildx cannot execute the arm64 base-image layers.
