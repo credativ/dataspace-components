@@ -59,7 +59,7 @@ jobs:
     env:
       MANIFEST: releases/${{ needs.setup.outputs.version }}.yaml
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify the manifest exists
         run: test -f "$MANIFEST" || { echo "::error::$MANIFEST not found"; exit 1; }
@@ -118,7 +118,7 @@ jobs:
     env:
       VERSION: ${{ needs.setup.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: azure/setup-helm@v4
 
