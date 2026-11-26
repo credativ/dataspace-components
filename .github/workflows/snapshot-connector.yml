@@ -84,6 +84,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: connector
+          build-contexts: repo=.
           file: connector/${{ matrix.dockerfile }}
           platforms: linux/amd64,linux/arm64
           push: true

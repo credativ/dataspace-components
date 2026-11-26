@@ -285,33 +285,35 @@ images: image-connector image-identity-hub image-issuerservice \
 # depend on the containerized Gradle build above having produced it first.
 # Build context is always connector/ (never the module subdir) - Dockerfile
 # COPY paths are relative to that root.
+# Every image also gets the repository root as named context "repo", from
+# which the Dockerfiles copy LICENSE and NOTICE.md (needs BuildKit).
 
 image-connector: build check-docker
-	docker build -f connector/Dockerfile -t $(IMG_PREFIX)/connector:$(IMAGE_TAG) connector
+	docker build --build-context repo=. -f connector/Dockerfile -t $(IMG_PREFIX)/connector:$(IMAGE_TAG) connector
 
 image-identity-hub: build check-docker
-	docker build -f connector/identity-hub/src/main/docker/Dockerfile \
+	docker build --build-context repo=. -f connector/identity-hub/src/main/docker/Dockerfile \
 		-t $(IMG_PREFIX)/identity-hub:$(IMAGE_TAG) connector
 
 image-issuerservice: build check-docker
-	docker build -f connector/issuerservice/src/main/docker/Dockerfile \
+	docker build --build-context repo=. -f connector/issuerservice/src/main/docker/Dockerfile \
 		-t $(IMG_PREFIX)/issuerservice:$(IMAGE_TAG) connector
 
 # dashboard and the two seeders run their own npm ci / pip install *inside*
 # their Dockerfile - already fully self-contained, no build pre-step needed.
 
 image-edc-dashboard: check-docker
-	docker build -f edc-dashboard/Dockerfile -t $(IMG_PREFIX)/edc-dashboard:$(IMAGE_TAG) edc-dashboard
+	docker build --build-context repo=. -f edc-dashboard/Dockerfile -t $(IMG_PREFIX)/edc-dashboard:$(IMAGE_TAG) edc-dashboard
 
 image-issuer-dashboard: check-docker
-	docker build -f issuer-dashboard/Dockerfile -t $(IMG_PREFIX)/issuer-dashboard:$(IMAGE_TAG) issuer-dashboard
+	docker build --build-context repo=. -f issuer-dashboard/Dockerfile -t $(IMG_PREFIX)/issuer-dashboard:$(IMAGE_TAG) issuer-dashboard
 
 image-issuer-seeder: check-docker
-	docker build -f seeders/issuer-seeder/Dockerfile \
+	docker build --build-context repo=. -f seeders/issuer-seeder/Dockerfile \
 		-t $(IMG_PREFIX)/issuer-seeder:$(IMAGE_TAG) seeders/issuer-seeder
 
 image-participant-seeder: check-docker
-	docker build -f seeders/participant-seeder/Dockerfile \
+	docker build --build-context repo=. -f seeders/participant-seeder/Dockerfile \
 		-t $(IMG_PREFIX)/participant-seeder:$(IMAGE_TAG) seeders/participant-seeder
 
 #

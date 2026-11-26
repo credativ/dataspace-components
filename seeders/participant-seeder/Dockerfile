@@ -14,6 +14,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY initialize_participant.py .
 
+# Ship the Apache-2.0 license and NOTICE with the image. The files live in
+# the repository root, outside this build context: pass it as the named
+# context "repo" (docker build --build-context repo=. ...).
+COPY --from=repo LICENSE NOTICE.md /licenses/
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 RUN mkdir -p definitions/requests
 
 CMD ["python", "initialize_participant.py", "--sync"]

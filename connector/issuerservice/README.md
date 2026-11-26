@@ -21,9 +21,10 @@ The service can be run using either Docker or by executing the JAR file directly
 
 1.  **Build the JAR** as described above.
 2.  **Build the Docker image**. From the project root directory, run (the build context is
-    `connector`, matching the Dockerfile's `COPY issuerservice/build/...` paths):
+    `connector`, matching the Dockerfile's `COPY issuerservice/build/...` paths; the
+    repository root is passed as named context `repo` for `LICENSE` and `NOTICE.md`):
     ```bash
-    docker build -t issuerservice:latest -f connector/issuerservice/src/main/docker/Dockerfile connector
+    docker build --build-context repo=. -t issuerservice:latest -f connector/issuerservice/src/main/docker/Dockerfile connector
     ```
 3.  **Run the Docker container** with the required environment variables:
     ```bash
