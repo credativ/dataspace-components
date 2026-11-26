@@ -64,6 +64,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: issuer-dashboard
+          build-contexts: repo=.
           file: issuer-dashboard/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true

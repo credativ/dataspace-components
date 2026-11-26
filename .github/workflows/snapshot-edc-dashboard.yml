@@ -64,6 +64,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: edc-dashboard
+          build-contexts: repo=.
           file: edc-dashboard/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
