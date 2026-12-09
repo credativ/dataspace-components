@@ -6,7 +6,7 @@
   "description": "Issuer Service seeding dashboard (server + SPA)",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "workspaces": [
     "packages/shared",
