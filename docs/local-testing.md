@@ -11,7 +11,7 @@ needing a matching CI run.
   Python is required — every step runs via `docker run` against a
   bind-mounted subdirectory, using the exact same base images the repo's own
   Dockerfiles already use (`eclipse-temurin:17`, `node:24.10.0-trixie-slim`,
-  `python:3.12-slim`). Docker is the only real host dependency for these two
+  `python:3.13-slim`). Docker is the only real host dependency for these two
   targets.
 - **`charts-lint` runs inside the official chart-testing image**
   (`quay.io/helmpack/chart-testing:v3.14.0`, bundles a matching `helm` + `ct`
