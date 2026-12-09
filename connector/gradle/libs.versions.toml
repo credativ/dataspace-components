@@ -117,7 +117,7 @@ awaitility = { module = "org.awaitility:awaitility", version.ref = "awaitility" 
 azure-storage-blob = { module = "com.azure:azure-storage-blob", version = "12.32.0" }                                 # Azure Blob Storage Java SDK
 jakarta-rsApi = { module = "jakarta.ws.rs:jakarta.ws.rs-api", version.ref = "rsApi" }                                 # Jakarta RESTful Web Services API
 kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafkaClients" }                           # Apache Kafka Java client
-minio-io = { module = "io.minio:minio", version = "8.6.0" }                                                           # MinIO S3-compatible object storage client
+minio-io = { module = "io.minio:minio", version = "9.0.4" }                                                           # MinIO S3-compatible object storage client
 okhttp = { module = "com.squareup.okhttp3:okhttp-jvm", version = "5.1.0" }                                             # OkHttp HTTP client
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp-mockwebserver" }         # Mock HTTP server for tests
 opentelemetry-annotations = { module = "io.opentelemetry:opentelemetry-extension-annotations", version = "1.18.0" }   # OpenTelemetry annotations for instrumentation
