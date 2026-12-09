@@ -64,7 +64,7 @@ npm run dev
 ```bash
 npm run build          # builds the SPA then bundles the server
 npm start              # runs the bundled server (serves API + SPA)
-docker build -t issuer-dashboard .
+docker build --build-context repo=.. -t issuer-dashboard .
 ```
 
 The production image runs on port `8080`. Configuration is via environment
