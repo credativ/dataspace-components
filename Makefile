@@ -132,7 +132,7 @@ endif
 
 GRADLE_IMAGE := eclipse-temurin:17
 NODE_IMAGE   := node:24.10.0-trixie-slim
-PYTHON_IMAGE := python:3.12-slim
+PYTHON_IMAGE := python:3.13-slim
 CT_IMAGE     := quay.io/helmpack/chart-testing:v3.14.0
 
 GRADLE_CACHE_VOLUME := dataspace-components-gradle-cache
