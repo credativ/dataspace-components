@@ -41,6 +41,8 @@ The Job receives the following environment variables from a Kubernetes Secret th
 | `ISSUER_DOMAIN` | derived from chart ingress values |
 | `ISSUER_ADMIN_DOMAIN` | `issuerSeeder.adminDomain`, only set if non-empty |
 | `ISSUER_DID` | derived from chart ingress values |
+| `ISSUER_SEEDER_CA_CERT_PEM` | `issuerSeeder.trustedCaCertPem`, only set if non-empty |
+| `ISSUER_SEEDER_X509_STRICT` | `issuerSeeder.x509Strict` (default `true`), see [Certificate verification fails](#certificate-verification-fails) |
 
 `issuerservice.superuserKey` is required for the chart regardless of seeding — no additional configuration is needed.
 
@@ -150,6 +152,8 @@ participantSeeder:
 | `PARTICIPANT_EDC_DOMAIN` | the connector's own public URL, derived from `ingress.hostname`/`ingress.subpath`/`ingress.tls` |
 | `PARTICIPANT_DID` | `edc.participent_id` or derived |
 | `ISSUER_DID` | `participantSeeder.issuerDID` or `edc.trustedIssuers` |
+| `PARTICIPANT_SEEDER_CA_CERT_PEM` | `participantSeeder.trustedCaCertPem`, only set if non-empty |
+| `PARTICIPANT_SEEDER_X509_STRICT` | `participantSeeder.x509Strict` (default `true`), see [Certificate verification fails](#certificate-verification-fails) |
 
 If the connector's issuer DID differs from `edc.trustedIssuers`, set it explicitly:
 
@@ -251,6 +255,45 @@ helm upgrade <release> charts/dataspace-core ...
 kubectl delete job -n <namespace> <release>-edc-connector-participant-seeder-seed
 helm upgrade <release> charts/connector ...
 ```
+
+### Certificate verification fails
+
+```
+[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Missing Authority Key Identifier
+```
+
+Both seeders verify TLS certificates with strict RFC 5280 checks
+(`ssl.VERIFY_X509_STRICT`). On top of the usual chain, expiry and hostname
+validation, this rejects certificates that lack required extensions, for example:
+
+- a certificate that is not self-signed without an Authority Key Identifier,
+- a CA certificate without `keyUsage` (error: `CA cert does not include key usage extension`),
+- a CA certificate whose `basicConstraints` is not marked critical.
+
+Certificates from public CAs carry these extensions. Hand-made certificates
+(a minimal `openssl req`/`openssl x509` call) often do not. Check a chain with:
+
+```bash
+openssl verify -x509_strict -CAfile ca.pem leaf.pem
+```
+
+The preferred fix is to reissue the certificates with the missing extensions.
+If that is not possible, disable the strict checks per seeder:
+
+```yaml
+# charts/dataspace-core/values.yaml
+issuerSeeder:
+  x509Strict: false
+
+# charts/connector/values.yaml
+participantSeeder:
+  x509Strict: false
+```
+
+This only turns off the RFC 5280 conformance checks; the certificate chain,
+expiry and hostname are still verified. The setting is honoured by seeder
+images newer than `0.1.0-preview-3`. That release and older ones run on
+Python 3.12, do not apply the strict checks and ignore the setting.
 
 ### Definitions not applied
 
