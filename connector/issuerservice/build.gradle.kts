@@ -58,7 +58,7 @@ tasks.register<Copy>("copyOtelAgent") {
 }
 
 application {
-    mainClass.set("$group.boot.system.runtime.BaseRuntime")
+    mainClass.set("org.eclipse.edc.boot.system.runtime.BaseRuntime")
 }
 
 var distTar = tasks.getByName("distTar")
