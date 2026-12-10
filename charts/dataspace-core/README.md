@@ -102,6 +102,7 @@ lives in `issuerDashboard` above. See [`docs/auto-seeding.md`](../../docs/auto-s
 | `issuerSeeder.issuerHostname` | `""` | Override the ISSUER_DOMAIN host the seeder targets |
 | `issuerSeeder.adminDomain` | `""` | Override the admin-API target of the seeder |
 | `issuerSeeder.trustedCaCertPem` | `""` | Extra CA PEM the seeder should trust |
+| `issuerSeeder.x509Strict` | `true` | Strict RFC 5280 certificate checks in the seeder; set to `false` for a CA whose certificates lack e.g. the Authority Key Identifier |
 
 ### Ingress
 

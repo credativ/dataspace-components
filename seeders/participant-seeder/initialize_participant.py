@@ -26,6 +26,17 @@ CONFIG_FILE = Path(os.getenv("CONFIG_FILE", str(SCRIPT_DIR / "config.yaml")))
 DEFS_DIR = Path(os.getenv("DEFINITIONS_DIR", str(SCRIPT_DIR / "definitions")))
 REQUESTS_DIR = DEFS_DIR / "requests"
 
+def parse_bool(name: str, value: Optional[str]) -> Optional[bool]:
+    """Parse a boolean setting. Returns None when the setting is unset or empty."""
+    if value is None or not value.strip():
+        return None
+    normalized = value.strip().lower()
+    if normalized in ("1", "true", "yes", "on"):
+        return True
+    if normalized in ("0", "false", "no", "off"):
+        return False
+    sys.exit(f"Error: invalid value for {name}: {value!r} (expected true or false)")
+
 class Config:
     def __init__(self):
         # Only read explicit env vars here (no defaults), so the config file can override
@@ -38,6 +49,7 @@ class Config:
         self.client_key: Optional[str] = os.getenv("CLIENT_KEY") or None
         self.client_key_password: Optional[str] = os.getenv("CLIENT_KEY_PASSWORD") or None
         self.ca_cert_pem: Optional[str] = os.getenv("PARTICIPANT_SEEDER_CA_CERT_PEM") or None
+        self.x509_strict: Optional[bool] = parse_bool("PARTICIPANT_SEEDER_X509_STRICT", os.getenv("PARTICIPANT_SEEDER_X509_STRICT"))
 
         self.verbose = False
         self.debug = False
@@ -112,11 +124,19 @@ def load_env(config: Config):
                     config.client_key_password = val
                 elif key == "PARTICIPANT_SEEDER_CA_CERT_PEM" and not config.ca_cert_pem:
                     config.ca_cert_pem = val
+                elif key == "PARTICIPANT_SEEDER_X509_STRICT" and config.x509_strict is None:
+                    config.x509_strict = parse_bool(key, val)
 
 # --- API Communication ---
 
 def make_ssl_context(config: Config) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
+    # Strict RFC 5280 checks are on unless explicitly disabled. The flag is set
+    # explicitly so the behaviour does not depend on the Python version's default.
+    if config.x509_strict is False:
+        ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    else:
+        ctx.verify_flags |= ssl.VERIFY_X509_STRICT
     if config.ca_cert_pem:
         ctx.load_verify_locations(cadata=config.ca_cert_pem)
     if config.client_cert and config.client_key:
@@ -481,6 +501,8 @@ def main():
     config_file = Path(args.config) if args.config else CONFIG_FILE
     load_config(config, config_file)
     load_env(config)
+    if config.x509_strict is False:
+        print("Warning: strict X.509 certificate checks are disabled (PARTICIPANT_SEEDER_X509_STRICT=false).", file=sys.stderr)
 
     # CLI args override config for mTLS
     if args.cert:

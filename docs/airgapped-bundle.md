@@ -256,6 +256,12 @@ distribution.
   cert. For an HTTP setup set `identityHub.ingress.tls=false` (and
   `identityHub.didWebUseHttps=false`).
 
+- **seeder: `SSL: CERTIFICATE_VERIFY_FAILED` / `Missing Authority Key Identifier`** —
+  the seeders apply strict RFC 5280 checks, and the certificate chain of your own CA
+  lacks a required extension. Reissue the certificates or set
+  `issuerSeeder.x509Strict=false` / `participantSeeder.x509Strict=false`; see
+  [Certificate verification fails](auto-seeding.md#certificate-verification-fails).
+
 ## 6. Reproduce the end-to-end test locally (kind)
 
 This runs the whole flow on a local [`kind`](https://kind.sigs.k8s.io/) cluster: the

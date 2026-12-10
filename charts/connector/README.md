@@ -231,6 +231,7 @@ requests to the Issuer Service. The former web UI was removed and folded into th
 | `participantSeeder.issuerDID` | `""` | Override issuer DID (defaults to `edc.trustedIssuers`) |
 | `participantSeeder.ingress.hostname` | `""` | Override the hostname the seeder targets (falls back to `identityHub.ingress.hostname`) |
 | `participantSeeder.trustedCaCertPem` | `""` | Additional CA certificate the seeder should trust (e.g. self-signed test clusters) |
+| `participantSeeder.x509Strict` | `true` | Strict RFC 5280 certificate checks in the seeder; set to `false` for a CA whose certificates lack e.g. the Authority Key Identifier |
 
 See [`docs/auto-seeding.md`](../../docs/auto-seeding.md) for usage.
 

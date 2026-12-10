@@ -310,6 +310,14 @@ issuerSeeder:
   # at a self-signed-cert endpoint (e.g. a local test cluster's own Ingress).
   trustedCaCertPem: ""
 
+  # Strict RFC 5280 checks on the certificates the seeder script verifies
+  # (ssl.VERIFY_X509_STRICT): e.g. every non-self-signed certificate needs an
+  # Authority Key Identifier and a CA certificate needs keyUsage. Set to false
+  # only for a CA whose certificates lack these extensions; chain, expiry and
+  # hostname are still verified. Honoured by seeder images newer than
+  # 0.1.0-preview-3; older images ignore it.
+  x509Strict: true
+
   # Set to true to run the seeder script once after install/upgrade via a Helm hook Job
   autoSeed:
     enabled: false
