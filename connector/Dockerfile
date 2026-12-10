@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-FROM eclipse-temurin:17
+FROM eclipse-temurin:24
 
 ARG JAR=./edc-connector/build/libs/connector.jar
 ARG APP_USER=edc-connector
