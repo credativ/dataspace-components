@@ -562,24 +562,42 @@ e2e-vc: check-tools images kind-cluster kind-load cluster-prereqs charts-deps \
 # chart's customCaCertificates (JVM trust store) and the seeders' own CA
 # trust. Re-run is idempotent: the CA is kept if it already exists, only the
 # (cheap, short-lived) leaf cert is regenerated.
+# Both certificates carry the extensions RFC 5280 requires (CA: critical
+# basicConstraints, keyUsage, subjectKeyIdentifier; leaf: authorityKeyIdentifier,
+# which can only be added when signing ([v3_leaf]), not in the CSR ([v3_req])).
+# The seeders verify with ssl.VERIFY_X509_STRICT (the default since Python
+# 3.13) and reject certificates without them. A CA from an older run that
+# lacks keyUsage is regenerated, and the final `openssl verify -x509_strict`
+# fails this target early instead of the seeder Job later.
 e2e-vc-certs: kind-cluster
 	@mkdir -p $(CERT_DIR)
+	@if [ -f $(CERT_DIR)/ca.pem ] && \
+		! openssl x509 -in $(CERT_DIR)/ca.pem -noout -ext keyUsage 2>/dev/null | grep -q 'Certificate Sign'; then \
+		echo "Existing e2e CA lacks keyUsage - regenerating"; \
+		rm -f $(CERT_DIR)/ca.pem $(CERT_DIR)/ca.key $(CERT_DIR)/ca.srl; \
+	fi
 	@if [ ! -f $(CERT_DIR)/ca.pem ]; then \
 		openssl genrsa -out $(CERT_DIR)/ca.key 4096; \
 		openssl req -x509 -new -nodes -key $(CERT_DIR)/ca.key -sha256 -days 3650 \
-			-subj "/CN=dataspace-components-e2e-vc-ca" -out $(CERT_DIR)/ca.pem; \
+			-subj "/CN=dataspace-components-e2e-vc-ca" -out $(CERT_DIR)/ca.pem \
+			-addext "basicConstraints=critical,CA:TRUE" \
+			-addext "keyUsage=critical,keyCertSign,cRLSign" \
+			-addext "subjectKeyIdentifier=hash"; \
 	fi
 	@printf '%s\n' \
 		"[req]" "distinguished_name=req_distinguished_name" "req_extensions=v3_req" "prompt=no" \
 		"[req_distinguished_name]" "CN=$(CORE_HOSTNAME)" \
 		"[v3_req]" "subjectAltName=@alt_names" \
+		"[v3_leaf]" "subjectAltName=@alt_names" "basicConstraints=CA:FALSE" \
+		"subjectKeyIdentifier=hash" "authorityKeyIdentifier=keyid,issuer" \
 		"[alt_names]" "DNS.1=$(CORE_HOSTNAME)" "DNS.2=$(EDC_HOSTNAME)" "DNS.3=$(EDC_HOSTNAME_B)" \
 		> $(CERT_DIR)/leaf.cnf
 	openssl genrsa -out $(CERT_DIR)/leaf.key 2048
 	openssl req -new -key $(CERT_DIR)/leaf.key -out $(CERT_DIR)/leaf.csr -config $(CERT_DIR)/leaf.cnf
 	openssl x509 -req -in $(CERT_DIR)/leaf.csr -CA $(CERT_DIR)/ca.pem -CAkey $(CERT_DIR)/ca.key \
 		-CAcreateserial -out $(CERT_DIR)/leaf.pem -days 825 -sha256 \
-		-extensions v3_req -extfile $(CERT_DIR)/leaf.cnf
+		-extensions v3_leaf -extfile $(CERT_DIR)/leaf.cnf
+	openssl verify -x509_strict -CAfile $(CERT_DIR)/ca.pem $(CERT_DIR)/leaf.pem
 	cat $(CERT_DIR)/leaf.pem $(CERT_DIR)/ca.pem > $(CERT_DIR)/leaf-fullchain.pem
 	kubectl create namespace $(CORE_NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
 	kubectl create namespace $(EDC_NAMESPACE)  --dry-run=client -o yaml | kubectl apply -f -

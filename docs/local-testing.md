@@ -63,7 +63,7 @@ Builds everything, mirroring what CI runs, just containerized:
 |---|---|---|
 | `gradle-build` | `./gradlew build` inside `eclipse-temurin:17`, `connector/` bind-mounted, Gradle cache in a named volume | `ci-connector.yml` |
 | `npm-build` | `npm ci` inside `node:24.10.0-trixie-slim`, `edc-dashboard/` bind-mounted | `ci-edc-dashboard.yml` |
-| `seeders-build` | per seeder (`issuer-seeder`, `participant-seeder`, `provider-seeder`): `pip install` + `python -m compileall -q .` inside `python:3.12-slim` | `ci-seeders.yml` |
+| `seeders-build` | per seeder (`issuer-seeder`, `participant-seeder`, `provider-seeder`): `pip install` + `python -m compileall -q .` inside `python:3.13-slim` | `ci-seeders.yml` |
 
 **What it tests:** that the connector's Java modules compile and pass their
 unit tests and Checkstyle, that `npm ci` resolves the dashboard's dependency
@@ -262,6 +262,11 @@ meaningfully more invasive/fragile than anything else in this file. Assumes a
    for both targets without regenerating it, and an unused extra SAN name is
    inert. The CA key never leaves `.e2e-certs/`; only the CA cert is later
    injected into the JVM truststores and the seeders' own trust config.
+   Both certificates carry the extensions RFC 5280 requires (the seeders
+   verify with strict checks, see
+   [`docs/auto-seeding.md`](auto-seeding.md#certificate-verification-fails));
+   the target ends with `openssl verify -x509_strict` and regenerates a CA
+   from an older run that lacks `keyUsage`.
 2. `ingress-nginx` — installs a ClusterIP-only `ingress-nginx` (no host
    networking needed; only in-cluster pods need to reach it).
 3. `patch-coredns` — patches the `coredns` ConfigMap in `kube-system` with a
