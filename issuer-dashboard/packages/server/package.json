@@ -21,7 +21,7 @@
     "@fastify/helmet": "^13.0.1",
     "@fastify/session": "^11.1.0",
     "@fastify/static": "^8.0.4",
-    "axios": "^1.7.9",
+    "axios": "^1.21.0",
     "bcryptjs": "^2.4.3",
     "connect-pg-simple": "^10.0.0",
     "dotenv": "^16.4.7",
