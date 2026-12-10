@@ -27,6 +27,17 @@ ASSETS_DIR = DEFS_DIR / "assets"
 POLICIES_DIR = DEFS_DIR / "policies"
 CONTRACTS_DIR = DEFS_DIR / "contracts"
 
+def parse_bool(name: str, value: Optional[str]) -> Optional[bool]:
+    """Parse a boolean setting. Returns None when the setting is unset or empty."""
+    if value is None or not value.strip():
+        return None
+    normalized = value.strip().lower()
+    if normalized in ("1", "true", "yes", "on"):
+        return True
+    if normalized in ("0", "false", "no", "off"):
+        return False
+    sys.exit(f"Error: invalid value for {name}: {value!r} (expected true or false)")
+
 class Config:
     def __init__(self):
         # Default values from seed_provider.sh
@@ -35,6 +46,7 @@ class Config:
         self.client_cert: Optional[str] = os.getenv("CLIENT_CERT") or None
         self.client_key: Optional[str] = os.getenv("CLIENT_KEY") or None
         self.client_key_password: Optional[str] = os.getenv("CLIENT_KEY_PASSWORD") or None
+        self.x509_strict: Optional[bool] = parse_bool("PROVIDER_SEEDER_X509_STRICT", os.getenv("PROVIDER_SEEDER_X509_STRICT"))
 
         self.verbose = False
         self.debug = False
@@ -87,6 +99,8 @@ def load_env(config: Config):
                     config.client_key = val
                 elif key == "CLIENT_KEY_PASSWORD" and not config.client_key_password:
                     config.client_key_password = val
+                elif key == "PROVIDER_SEEDER_X509_STRICT" and config.x509_strict is None:
+                    config.x509_strict = parse_bool(key, val)
 
 def save_config(config: Config, config_file: Path):
     data = {
@@ -109,6 +123,12 @@ def save_config(config: Config, config_file: Path):
 
 def make_ssl_context(config: Config) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
+    # Strict RFC 5280 checks are on unless explicitly disabled. The flag is set
+    # explicitly so the behaviour does not depend on the Python version's default.
+    if config.x509_strict is False:
+        ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    else:
+        ctx.verify_flags |= ssl.VERIFY_X509_STRICT
     if config.client_cert and config.client_key:
         ctx.load_cert_chain(
             certfile=config.client_cert,
@@ -312,6 +332,8 @@ def main():
     config_file = Path(args.config) if args.config else CONFIG_FILE
     load_config(config, config_file)
     load_env(config)
+    if config.x509_strict is False:
+        print("Warning: strict X.509 certificate checks are disabled (PROVIDER_SEEDER_X509_STRICT=false).", file=sys.stderr)
 
     # CLI args override config for mTLS
     if args.cert:
