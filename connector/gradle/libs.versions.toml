@@ -10,7 +10,7 @@ okhttp-mockwebserver = "5.3.0" # Mock HTTP server for unit tests
 restAssured = "5.5.6"          # REST API testing framework
 rsApi = "4.0.0"                # Jakarta RESTful Web Services API
 testcontainers = "1.21.4"      # Docker-based integration test containers
-kafkaClients = "4.1.0"         # Apache Kafka Java client
+kafkaClients = "4.4.0"         # Apache Kafka Java client
 
 [libraries]
 # --- BOM modules: bundle related dependencies into a single import ---
